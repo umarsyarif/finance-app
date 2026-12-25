@@ -1,4 +1,4 @@
-// Scenarios SH1–SH21 (see SCENARIOS.md)
+// Scenarios SH1–SH25 (see SCENARIOS.md)
 import { type Locator, type Page } from '@playwright/test';
 import { test, expect, api, signUp, seedWallet, seedCategory, seedTx, thisMonth, openAddSheet, fillTransaction, saveButton, touchDrag } from './helpers';
 
@@ -125,6 +125,49 @@ test('SH6 after a reload with a sheet open, one Back leaves the page', async ({ 
   const sheet = await openOnHome(page, 'sh6');
   await page.reload();
   await expect(page.getByLabel('Cash', { exact: true })).toBeVisible();
+  await expect(sheet).toHaveCount(0);
+  await expect.poll(() => sheetEntry(page)).toBeUndefined();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/transactions$/);
+});
+
+const question = (page: Page) => page.getByRole('alertdialog', { name: 'Discard changes?' });
+const answer = (page: Page, name: 'Discard' | 'Keep editing') => question(page).getByRole('button', { name }).tap();
+const title = (sheet: Locator) => sheet.getByPlaceholder('What was it for?');
+
+test('SH8 a changed form dragged closed settles open and asks; "Keep editing" keeps the text', async ({ page }) => {
+  const sheet = await openOnHome(page, 'sh8');
+  await title(sheet).fill('Coffee');
+  await dragHeader(sheet, 0.7);
+  await expect(question(page)).toBeVisible();
+  await expect.poll(() => page.locator('[data-sheet-body]').evaluate((el) => new DOMMatrix(getComputedStyle(el.parentElement!).transform).m42)).toBe(0);
+  // A finger on what is behind the question moves nothing
+  await touchDrag(page, { x: 120, y: 250 }, { x: 120, y: 800 }, { ms: 50 });
+  await page.waitForTimeout(600);
+  await answer(page, 'Keep editing');
+  await expect(question(page)).toHaveCount(0);
+  expect(await offset(sheet)).toBe(0);
+  await expect(title(sheet)).toHaveValue('Coffee');
+  await expect(sheet).toBeFocused();
+  await title(sheet).tap();
+  await page.keyboard.type('!');
+  await expect(title(sheet)).toHaveValue(/!/);
+});
+
+test('SH9 browser Back on a changed form asks; "Discard" closes the sheet on the same page', async ({ page }) => {
+  const sheet = await openOnHome(page, 'sh9');
+  await title(sheet).fill('Coffee');
+  await page.goBack();
+  await expect(question(page)).toBeVisible();
+  await answer(page, 'Discard');
+  await expect(sheet).toHaveCount(0);
+  await expect(question(page)).toHaveCount(0);
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await expect.poll(() => sheetEntry(page)).toBeUndefined();
+  await openAddSheet(page);
+  await settledOpen(sheet);
+  await expect(title(sheet)).toHaveValue('');
+  await page.keyboard.press('Escape'); // clean again: no question
   await expect(sheet).toHaveCount(0);
   await expect.poll(() => sheetEntry(page)).toBeUndefined();
   await page.goBack();
@@ -453,4 +496,128 @@ test('SH21 a bill cannot be deleted while it saves, nor saved while it is delete
   await expect(question).toHaveCount(0);
   await expect(sheet).toHaveCount(0);
   await expect(page.getByText('No bills yet')).toBeVisible();
+});
+
+test('SH22 Back on a changed form moves neither the sheet nor the page; Back on the question keeps editing', async ({ page }) => {
+  await signUp(page, 'sh22');
+  const wallet = await seedWallet(page, 'KRW', 1000, 'Cash');
+  const food = await seedCategory(page, 'EXPENSE', 'Food');
+  for (let i = 1; i <= 12; i++) await seedTx(page, wallet, food, `Row ${i}`, thisMonth(1, 1, i));
+  await page.goto('/profile');
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Transactions' }).click();
+  await expect(page.getByText('Row 12')).toBeVisible();
+  await expect(page.locator('html[data-nav], html[data-tap-guard]')).toHaveCount(0);
+  const scroller = page.getByTestId('app-scroll');
+  await scroller.evaluate((el) => el.scrollTo(0, 200));
+  const sheet = await openAddSheet(page);
+  await settledOpen(sheet);
+  await title(sheet).fill('Coffee');
+  await page.evaluate(() => {
+    const w = window as unknown as { navs: string[] };
+    w.navs = [];
+    new MutationObserver(() => w.navs.push('nav')).observe(document.documentElement, { attributes: true, attributeFilter: ['data-nav', 'data-tap-guard'] });
+  });
+  for (let i = 0; i < 2; i++) {
+    expect(await lowest(sheet, async () => {
+      await page.goBack();
+      await expect(question(page)).toBeVisible();
+      await page.waitForTimeout(300);
+    })).toBe(0);
+    expect(await sheetEntry(page)).toBeDefined();
+    await page.goBack();
+    await expect(question(page)).toHaveCount(0);
+    await expect(title(sheet)).toHaveValue('Coffee');
+    expect(await sheetEntry(page)).toBeDefined();
+  }
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBe(200);
+  expect(await page.evaluate(() => (window as unknown as { navs: string[] }).navs)).toEqual([]);
+  await expect(page).toHaveURL(/\/transactions$/);
+
+  await page.goBack();
+  await answer(page, 'Discard');
+  await expect(sheet).toHaveCount(0);
+  await expect.poll(() => sheetEntry(page)).toBeUndefined();
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBe(200);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/profile$/);
+});
+
+for (const [name, trigger, layer] of layers) {
+  test(`SH23 Back on a changed form with ${name} open asks, and both answers work`, async ({ page }) => {
+    const sheet = await openOnHome(page, 'sh23');
+    await title(sheet).fill('Coffee');
+    await trigger(sheet).tap();
+    await expect(layer(page)).toBeVisible();
+    await page.goBack();
+    await press(page, await middle(question(page).getByRole('button', { name: 'Keep editing' })));
+    await expect(question(page)).toHaveCount(0);
+    if (await layer(page).count()) await page.keyboard.press('Escape');
+    await expect(layer(page)).toHaveCount(0);
+    await expect(title(sheet)).toHaveValue('Coffee');
+    await trigger(sheet).tap();
+    await expect(layer(page)).toBeVisible();
+    await page.goBack();
+    await press(page, await middle(question(page).getByRole('button', { name: 'Discard' })));
+    await expect(sheet).toHaveCount(0);
+    await expect(layer(page)).toHaveCount(0);
+    await pageReacts(page);
+  });
+}
+
+test('SH24 choosing a wallet, a day or a type asks; a sheet filled from a bill does not', async ({ page }) => {
+  const sheet = await openOnHome(page, 'sh24');
+  const savings = await seedWallet(page, 'KRW', 1000, 'Savings', false);
+  const { data } = await api(page, 'post', '/api/bills', { name: 'Rent', amount: 500, currency: 'KRW', walletId: savings, dayOfMonth: 5, remindDaysBefore: 1 });
+  await page.goto(`/?add=bill:${data.bill.id}`);
+  await expect(title(sheet)).toHaveValue('Rent');
+  await expect(sheet.getByRole('combobox', { name: 'Wallet' })).toHaveText('Savings');
+  await settledOpen(sheet);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+
+  const changes = [
+    async () => {
+      await sheet.getByRole('combobox', { name: 'Wallet' }).tap();
+      await page.getByRole('option', { name: 'Savings' }).tap();
+      await expect(page.getByRole('listbox')).toHaveCount(0); // until then Escape is for the list
+    },
+    async () => {
+      await sheet.locator('button[aria-haspopup="dialog"]').tap();
+      await page.getByRole('grid').getByRole('button').filter({ hasText: /^15$/ }).tap();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('grid')).toHaveCount(0);
+    },
+    () => sheet.getByRole('button', { name: 'Transfer', exact: true }).tap(),
+  ];
+  for (const change of changes) {
+    await openAddSheet(page);
+    await settledOpen(sheet);
+    await expect(sheet.getByRole('combobox', { name: 'Wallet' })).toHaveText('Cash');
+    await change();
+    await page.keyboard.press('Escape');
+    await answer(page, 'Discard');
+    await expect(sheet).toHaveCount(0);
+  }
+});
+
+test('SH25 an edited transaction asks; "Discard" returns to its unchanged details', async ({ page }) => {
+  await signUp(page, 'sh25');
+  const wallet = await seedWallet(page, 'KRW', 1000, 'Cash');
+  await seedTx(page, wallet, await seedCategory(page, 'EXPENSE', 'Food'), 'Coffee', thisMonth(1));
+  await page.goto('/transactions');
+  await page.getByText('Coffee').click();
+  const edit = page.getByRole('button', { name: 'Edit', exact: true });
+  await edit.click();
+  const sheet = page.getByRole('dialog', { name: 'Edit transaction' });
+  await settledOpen(sheet);
+  await title(sheet).fill('Tea');
+  await sheet.getByRole('button', { name: 'Close' }).tap();
+  await answer(page, 'Discard');
+  await expect(sheet).toHaveCount(0);
+  await edit.tap();
+  await expect(title(sheet)).toHaveValue('Coffee');
+  await settledOpen(sheet);
+  await page.keyboard.press('Escape'); // clean again
+  await expect(sheet).toHaveCount(0);
+  await expect(question(page)).toHaveCount(0);
 });

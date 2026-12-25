@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { XIcon } from 'lucide-react';
+import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { openSheetEntry } from '@/lib/sheet-history';
 import { createSheetMotion, type SheetMotion } from '@/lib/sheet-motion';
 
@@ -9,26 +10,28 @@ interface BottomSheetProps {
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: string; // for screen readers; the title when omitted
-  dirty?: boolean; // no effect yet
+  dirty?: boolean; // it holds unsaved input: ask before the user closes it
   children: React.ReactNode;
 }
 
 // The app's one bottom sheet: drag it by its header, or by its content when that is scrolled to the top. Closing
 // animates first and calls onOpenChange(false) at the end, because a sheet can be caught on its way down.
-export function BottomSheet({ open, onOpenChange, title, description = title, children }: BottomSheetProps) {
+export function BottomSheet({ open, onOpenChange, title, description = title, dirty = false, children }: BottomSheetProps) {
   // Stays on the page until the closing animation ends
   const [present, setPresent] = useState(open);
+  const [asking, setAsking] = useState(false); // "Discard changes?" is open
   // Every opening gets fresh content, also when the previous one is still on its way down
   const [opening, setOpening] = useState({ open, count: 0 });
   if (opening.open !== open) {
     setOpening({ open, count: opening.count + 1 });
+    setAsking(false);
     if (open) setPresent(true);
   }
   // Parents clear the title and content as they close the sheet; it leaves with what it had
   const shown = useRef({ title, description, children, key: 0 });
   if (open) shown.current = { title, description, children, key: opening.count };
-  const latest = useRef({ open, onOpenChange });
-  latest.current = { open, onOpenChange };
+  const latest = useRef({ open, onOpenChange, dirty, asking });
+  latest.current = { open, onOpenChange, dirty, asking };
 
   const [panel, setPanel] = useState<HTMLElement | null>(null);
   const backdrop = useRef<HTMLDivElement>(null);
@@ -41,10 +44,24 @@ export function BottomSheet({ open, onOpenChange, title, description = title, ch
       setPresent(false);
       if (latest.current.open) latest.current.onOpenChange(false);
     };
+    // Every close by the user comes through here. The parent, signing out and navigating never ask.
+    const mayClose = () => {
+      const unsaved = latest.current.open && latest.current.dirty;
+      if (unsaved) setAsking(true);
+      return !unsaved;
+    };
     opener.current = document.activeElement as HTMLElement | null;
-    const mine = createSheetMotion(panel, backdrop.current, gone);
+    const mine = createSheetMotion(panel, backdrop.current, gone, mayClose);
     motion.current = mine;
-    const release = openSheetEntry(gone); // Back: at once, iOS has already animated
+    let release!: () => void;
+    const enterHistory = () => {
+      release = openSheetEntry(() => {
+        if (latest.current.asking) setAsking(false); // Back answers like Escape: keep editing
+        else if (mayClose()) return gone(); // at once, iOS has already animated
+        enterHistory();
+      }, gone);
+    };
+    enterHistory();
     return () => {
       motion.current = null;
       mine.destroy();
@@ -64,7 +81,7 @@ export function BottomSheet({ open, onOpenChange, title, description = title, ch
     const options = { capture: true, signal: listeners.signal };
     let closedList = false;
     window.addEventListener('pointerdown', (e) => {
-      closedList = !!panel.querySelector('[role="combobox"][aria-expanded="true"]') && !(e.target as Element).closest('[role="listbox"]');
+      closedList = !!panel.querySelector('[role="combobox"][aria-expanded="true"]') && !(e.target as Element).closest('[role="listbox"], [role="alertdialog"]');
     }, options);
     const drop = (e: MouseEvent) => {
       if (!closedList || e.detail === 0) return; // 0: from the keyboard
@@ -106,6 +123,16 @@ export function BottomSheet({ open, onOpenChange, title, description = title, ch
           </Dialog.Close>
         </Dialog.Content>
       </Dialog.Portal>
+      <ConfirmationModal
+        isOpen={asking}
+        onClose={() => setAsking(false)}
+        onConfirm={() => onOpenChange(false)}
+        title="Discard changes?"
+        description="What you entered will be lost."
+        confirmText="Discard"
+        cancelText="Keep editing"
+        focusAfter={panel}
+      />
     </Dialog.Root>
   );
 }

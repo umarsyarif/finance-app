@@ -24,6 +24,7 @@ interface TransactionFormProps {
   submitButtonText?: string;
   defaultWalletId?: string;
   initialDraft?: TransactionDraft;
+  onDirty?: () => void; // the user changed something, or a photo filled the form
 }
 
 const CURRENCY_SYMBOL: Record<string, string> = { KRW: '₩', IDR: 'Rp' };
@@ -51,6 +52,7 @@ export function TransactionForm({
   submitButtonText,
   defaultWalletId,
   initialDraft,
+  onDirty,
 }: TransactionFormProps) {
   const [type, setType] = useState<TransactionType | 'TRANSFER'>(initialDraft?.type ?? initialType ?? transaction?.type ?? 'EXPENSE');
   const [newCategory, setNewCategory] = useState<string | null>(null);
@@ -86,9 +88,16 @@ export function TransactionForm({
 
   const wallet = wallets.find((w) => w.id === formData.walletId);
 
+  // For what the user does; defaults and prefills use updateField and applyDraft
+  const changeField: typeof updateField = (field, value) => {
+    if (value !== formData[field]) onDirty?.();
+    updateField(field, value);
+  };
+
   const switchType = (next: TransactionType | 'TRANSFER') => {
+    if (next !== type) onDirty?.();
     setType(next);
-    updateField('categoryId', '');
+    changeField('categoryId', '');
   };
 
   const createCategory = async () => {
@@ -97,7 +106,7 @@ export function TransactionForm({
     if (type === 'TRANSFER') return;
     const response = await axios.post('/api/categories', { name, type });
     await refetchCategories();
-    updateField('categoryId', response.data.data.category.id);
+    changeField('categoryId', response.data.data.category.id);
     setNewCategory(null);
   };
 
@@ -123,6 +132,7 @@ export function TransactionForm({
       const { data } = await axios.post('/api/capture/photo', payload, { signal: controller.signal });
       if (!current()) return;
       const draft: TransactionDraft = data.data.draft;
+      onDirty?.();
       setType(draft.type);
       await refetchCategories(); // the draft may use a just-created "Other" category
       if (!current()) return;
@@ -178,7 +188,7 @@ export function TransactionForm({
       </div>
 
       {type === 'TRANSFER' ? (
-        <TransferForm defaultWalletId={defaultWalletId} onSuccess={onSuccess} />
+        <TransferForm defaultWalletId={defaultWalletId} onSuccess={onSuccess} onDirty={onDirty} />
       ) : (
       <form onSubmit={submitForm} className="space-y-6">
       <div role="status" aria-live="polite">
@@ -196,7 +206,7 @@ export function TransactionForm({
             type="number"
             inputMode="decimal"
             value={formData.amount}
-            onChange={(e) => updateField('amount', e.target.value)}
+            onChange={(e) => changeField('amount', e.target.value)}
             className="w-full bg-transparent text-[32px] font-bold leading-tight tracking-tight tabular-nums outline-none placeholder:text-muted-foreground/50"
             placeholder="0"
             step="0.01"
@@ -212,7 +222,7 @@ export function TransactionForm({
           id="description"
           type="text"
           value={formData.description}
-          onChange={(e) => updateField('description', e.target.value)}
+          onChange={(e) => changeField('description', e.target.value)}
           className="h-[52px] w-full rounded-[20px] border border-border bg-card px-[18px] text-[15px] outline-none placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           placeholder="What was it for?"
           required
@@ -226,7 +236,7 @@ export function TransactionForm({
             <ChoiceChip
               key={category.id}
               selected={formData.categoryId === category.id}
-              onClick={() => updateField('categoryId', category.id)}
+              onClick={() => changeField('categoryId', category.id)}
             >
               <span className="flex items-center gap-1.5">
                 {category.icon && <CategoryIcon icon={category.icon} className="size-4" />}
@@ -246,7 +256,7 @@ export function TransactionForm({
               aria-label="New category name"
               autoFocus
               value={newCategory}
-              onChange={(e) => setNewCategory(e.target.value)}
+              onChange={(e) => { onDirty?.(); setNewCategory(e.target.value); }}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); createCategory(); } }}
               placeholder="Category name"
               className="h-11 flex-1 rounded-full border border-border bg-card px-4 text-[15px] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -260,7 +270,7 @@ export function TransactionForm({
         <div className="space-y-2">
           <Label>Wallet</Label>
           {/* Radix Select can emit "" while its options mount; never let that clear the wallet */}
-          <Select value={formData.walletId} onValueChange={(value) => value && updateField('walletId', value)}>
+          <Select value={formData.walletId} onValueChange={(value) => value && changeField('walletId', value)}>
             <SelectTrigger aria-label="Wallet" className="h-11 w-full rounded-full bg-card">
               <SelectValue placeholder="Choose" />
             </SelectTrigger>
@@ -275,7 +285,7 @@ export function TransactionForm({
           <Label>Date</Label>
           <DateTimePicker
             date={formData.date ? new Date(formData.date) : undefined}
-            onSelect={(date) => updateField('date', date ? date.toISOString() : '')}
+            onSelect={(date) => changeField('date', date ? date.toISOString() : '')}
             placeholder="Pick a date"
             showTime={true}
             className="h-11 w-full rounded-full bg-card"

@@ -173,6 +173,8 @@ regression suite `app.e2e.ts`.
 | SH5 | Browser Back with a sheet open, Forward, Back | The sheet closes and the page stays, without a reload; Forward shows nothing; the next Back leaves the page |
 | SH6 | Reload with a sheet open, then Back | One Back leaves the page |
 | SH7 | SH1 and SH2 with reduced motion | Same results |
+| SH8 | Type a title and drag the sheet closed; drag again over the question; "Keep editing" | The sheet settles open and "Discard changes?" shows; the text stays and focus is back in the sheet |
+| SH9 | Type a title, Back, "Discard"; open and close the sheet again; Back | The sheet closes on the same page; the new sheet is empty and closes without asking; one Back leaves the page |
 | SH10 | Close it with X, Escape, a tap and a click outside | Each closes it and leaves no dead Back |
 | SH11 | Open the Wallet list and the calendar in a sheet; pick, drag, Escape, tap outside | Only the list or calendar reacts; the sheet stays |
 | SH12 | Tap Save again while the sheet slides away | Saved once |
@@ -185,3 +187,7 @@ regression suite `app.e2e.ts`.
 | SH19 | A slow save completes while the Wallet list or the calendar is open | The list or calendar does not stay on screen while the sheet leaves; the page reacts to taps |
 | SH20 | With the Wallet list open, hold a finger 250ms on Save, a type chip, Amount and the list's own button, with and without reduced motion | Only the list closes: nothing is saved, switched or focused; choosing from the list works by touch and keyboard, and the next tap on Save saves once |
 | SH21 | A bill: tap Save and look at Delete while it runs; then delete it slowly | Delete is unavailable during a save; "Delete bill?" stays, with both buttons unavailable, until the delete is done |
+| SH22 | Changed form over a scrolled page: Back, Back on the question, twice; then Back, "Discard", Back | The first Back asks, the second keeps editing; the sheet and the page do not move and no page transition runs; after "Discard" one Back leaves the page |
+| SH23 | Changed form with the Wallet list or the calendar open: Back, then each answer | The question is on top and both answers work; the page reacts to taps |
+| SH24 | Close after choosing a wallet, a day, or Transfer; close a sheet filled from a bill | The first three ask, the last does not |
+| SH25 | Change a transaction in the Edit sheet, X, "Discard", Edit again | Its details are unchanged; the untouched Edit sheet closes without asking |

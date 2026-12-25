@@ -21,8 +21,9 @@ type Drag = {
 export type SheetMotion = ReturnType<typeof createSheetMotion>;
 
 // Moves a bottom sheet: springs and the finger. Writes straight to the elements, because React would be too slow.
-// `onClosed` runs when it has arrived at the bottom. The panel holds a [data-sheet-header] and a [data-sheet-body].
-export function createSheetMotion(panel: HTMLElement, backdrop: HTMLElement, onClosed: () => void) {
+// `onClosed` runs when it has arrived at the bottom; `mayClose` is asked before the user closes it.
+// The panel holds a [data-sheet-header] and a [data-sheet-body].
+export function createSheetMotion(panel: HTMLElement, backdrop: HTMLElement, onClosed: () => void, mayClose: () => boolean) {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const listeners = new AbortController();
   const createdAt = performance.now();
@@ -137,7 +138,7 @@ export function createSheetMotion(panel: HTMLElement, backdrop: HTMLElement, onC
     const first = recent[0];
     const last = recent.at(-1);
     const velocity = last && last.t > first.t ? ((last.y - first.y) / (last.t - first.t)) * 1000 : 0;
-    animateTo(shouldClose(y, velocity, height) ? 'closed' : 'open', velocity);
+    animateTo(shouldClose(y, velocity, height) && mayClose() ? 'closed' : 'open', velocity);
   };
 
   panel.addEventListener('touchstart', onStart, { passive: true, signal: listeners.signal });
@@ -155,6 +156,7 @@ export function createSheetMotion(panel: HTMLElement, backdrop: HTMLElement, onC
     close(byParent = false) {
       final ||= byParent;
       if (closing && frame) return;
+      if (!byParent && !mayClose()) return;
       touch = null;
       animateTo('closed', speed);
     },

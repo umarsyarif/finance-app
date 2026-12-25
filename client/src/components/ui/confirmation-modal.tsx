@@ -11,6 +11,7 @@ interface ConfirmationModalProps {
   confirmText?: string;
   cancelText?: string;
   isLoading?: boolean;
+  focusAfter?: HTMLElement | null; // gets the focus when it has closed
 }
 
 const pill = 'h-[52px] flex-1 rounded-full text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60';
@@ -25,6 +26,7 @@ export function ConfirmationModal({
   confirmText = 'Confirm',
   cancelText = 'Cancel',
   isLoading = false,
+  focusAfter,
 }: ConfirmationModalProps) {
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
@@ -32,6 +34,7 @@ export function ConfirmationModal({
         <DialogOverlay />
         <DialogPrimitive.Content
           role="alertdialog"
+          onCloseAutoFocus={() => focusAfter?.focus({ preventScroll: true })}
           className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-48px)] max-w-[400px] -translate-x-1/2 -translate-y-1/2 rounded-[28px] bg-card p-6 shadow-sheet duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
         >
           <div aria-hidden className="flex size-12 items-center justify-center rounded-[16px] bg-expense/12 text-expense">

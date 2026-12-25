@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { Transaction } from './transactions-list';
 import { TransferForm } from './transfer-form';
@@ -16,6 +17,9 @@ export function EditTransactionSheet({
   onClose, 
   onTransactionChange 
 }: EditTransactionSheetProps) {
+  const [dirty, setDirty] = useState(false);
+  useEffect(() => setDirty(false), [isOpen]);
+  const onDirty = () => setDirty(true);
 
   const handleSuccess = () => {
     onTransactionChange();
@@ -28,10 +32,11 @@ export function EditTransactionSheet({
       onOpenChange={onClose}
       title={transaction.transferId ? 'Edit transfer' : 'Edit transaction'}
       description="Change this transaction's details."
+      dirty={dirty}
     >
       {transaction.transferId
-        ? <TransferForm transaction={transaction} onSuccess={handleSuccess} />
-        : <TransactionForm transaction={transaction} onSuccess={handleSuccess} submitButtonText="Save changes" />}
+        ? <TransferForm transaction={transaction} onSuccess={handleSuccess} onDirty={onDirty} />
+        : <TransactionForm transaction={transaction} onSuccess={handleSuccess} submitButtonText="Save changes" onDirty={onDirty} />}
     </BottomSheet>
   );
 }

@@ -4,7 +4,7 @@
 
 const STEP_TIMEOUT = 500; // ms a step back in history may take before we stop waiting for it
 
-type Entry = { id: string; onBack: () => void };
+type Entry = { id: string; onBack: () => void; onLeave: () => void };
 const open: Entry[] = []; // bottom to top
 const waiting: (() => void)[] = [];
 let stepping: number | undefined; // timer; set while a step back of ours is on its way
@@ -29,9 +29,10 @@ function afterStep(action: () => void) {
   else waiting.push(action);
 }
 
-// `onBack` runs when the user goes back past the sheet. Call the returned release() when the sheet is gone.
-export function openSheetEntry(onBack: () => void): () => void {
-  const entry = { id: `${Date.now()}-${++count}`, onBack }; // unique across reloads
+// `onBack` runs when the user has gone back past the sheet: its entry is gone, and a sheet that stays opens a new one.
+// `onLeave` runs when the app itself navigates away. Call the returned release() when the sheet is gone.
+export function openSheetEntry(onBack: () => void, onLeave: () => void): () => void {
+  const entry = { id: `${Date.now()}-${++count}`, onBack, onLeave }; // unique across reloads
   let released = false;
   afterStep(() => {
     if (released) return;
@@ -53,13 +54,17 @@ export function leaveSheets(navigate: () => void): void {
   afterStep(() => {
     if (!open.length) return navigate();
     waiting.unshift(navigate);
-    stepBack(open.length);
+    const leaving = open.splice(0);
+    stepBack(leaving.length);
+    leaving.forEach((entry) => entry.onLeave());
   });
 }
 
 window.addEventListener('popstate', () => {
   const sheet = currentSheet();
-  while (open.length && open.at(-1)!.id !== sheet) open.pop()!.onBack();
+  const passed: Entry[] = [];
+  while (open.length && open.at(-1)!.id !== sheet) passed.push(open.pop()!);
+  passed.forEach((entry) => entry.onBack()); // only now: it may add an entry
   if (sheet && !open.length) stepBack(); // the entry of a sheet that is gone
   else if (stepping !== undefined) {
     clearTimeout(stepping);

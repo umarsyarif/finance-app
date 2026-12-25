@@ -15,6 +15,7 @@ interface TransferFormProps {
   transaction?: Transaction; // a transfer row: edit that transfer
   defaultWalletId?: string;
   onSuccess?: () => void;
+  onDirty?: () => void; // the user changed something
 }
 
 // Prefill from a transfer row: the EXPENSE side is "from", the INCOME side is "to"
@@ -32,7 +33,7 @@ function initial(transaction?: Transaction) {
   };
 }
 
-export function TransferForm({ transaction, defaultWalletId, onSuccess }: TransferFormProps) {
+export function TransferForm({ transaction, defaultWalletId, onSuccess, onDirty }: TransferFormProps) {
   const { wallets, loading, error } = useWallets();
   const start = initial(transaction);
   const [fromWalletId, setFrom] = useState(start?.fromWalletId ?? '');
@@ -57,8 +58,12 @@ export function TransferForm({ transaction, defaultWalletId, onSuccess }: Transf
   const got = parseFloat(received);
   const rate = cross && sent > 0 && got > 0 ? Number((got / sent).toPrecision(6)) : null;
 
+  // For what the user does; the default wallet is not a change
+  const change = (set: (value: string) => void) => (value: string) => { onDirty?.(); set(value); };
+
   const chooseFrom = (id: string) => {
     if (!id) return; // Radix Select can emit "" while its options mount
+    onDirty?.();
     setFrom(id);
     if (id === toWalletId) setTo('');
   };
@@ -110,7 +115,7 @@ export function TransferForm({ transaction, defaultWalletId, onSuccess }: Transf
         </div>
         <div className="space-y-2">
           <Label>To wallet</Label>
-          <Select value={toWalletId} onValueChange={(id) => id && setTo(id)}>
+          <Select value={toWalletId} onValueChange={(id) => id && change(setTo)(id)}>
             <SelectTrigger aria-label="To wallet" className="h-11 w-full rounded-full bg-card"><SelectValue placeholder="Choose" /></SelectTrigger>
             <SelectContent>
               {wallets.filter((w) => w.id !== fromWalletId).map((w) => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}
@@ -124,7 +129,7 @@ export function TransferForm({ transaction, defaultWalletId, onSuccess }: Transf
         <div className="mt-1 flex items-baseline gap-2">
           <span className="text-2xl font-bold text-muted-foreground">{CURRENCY_SYMBOL[from?.currency ?? ''] ?? ''}</span>
           <input id="transfer-amount" type="number" inputMode="decimal" step="0.01" min="0" placeholder="0" required
-            value={amount} onChange={(e) => setAmount(e.target.value)}
+            value={amount} onChange={(e) => change(setAmount)(e.target.value)}
             className="w-full bg-transparent text-[32px] font-bold leading-tight tracking-tight tabular-nums outline-none placeholder:text-muted-foreground/50" />
         </div>
       </div>
@@ -135,7 +140,7 @@ export function TransferForm({ transaction, defaultWalletId, onSuccess }: Transf
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-muted-foreground">{CURRENCY_SYMBOL[to.currency] ?? ''}</span>
             <input id="transfer-received" type="number" inputMode="decimal" step="0.01" min="0" placeholder="0" required
-              value={received} onChange={(e) => setReceived(e.target.value)}
+              value={received} onChange={(e) => change(setReceived)(e.target.value)}
               className="w-full bg-transparent text-[32px] font-bold leading-tight tracking-tight tabular-nums outline-none placeholder:text-muted-foreground/50" />
           </div>
           {rate !== null && <p className="mt-1 text-sm text-muted-foreground">1 {from!.currency} = {rate} {to.currency}</p>}
@@ -144,14 +149,14 @@ export function TransferForm({ transaction, defaultWalletId, onSuccess }: Transf
 
       <div className="space-y-2">
         <Label htmlFor="transfer-note">Note</Label>
-        <input id="transfer-note" type="text" value={note} onChange={(e) => setNote(e.target.value)} className={field} placeholder="Optional" maxLength={255} />
+        <input id="transfer-note" type="text" value={note} onChange={(e) => change(setNote)(e.target.value)} className={field} placeholder="Optional" maxLength={255} />
       </div>
 
       <div className="space-y-2">
         <Label>Date</Label>
         <DateTimePicker
           date={date ? new Date(date) : undefined}
-          onSelect={(d) => d && setDate(d.toISOString())}
+          onSelect={(d) => d && change(setDate)(d.toISOString())}
           placeholder="Pick a date"
           showTime={true}
           className="h-11 w-full rounded-full bg-card"

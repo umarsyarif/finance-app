@@ -13,22 +13,22 @@ const setOpen: Record<string, (open: boolean) => void> = {};
 const onOpenChange = vi.fn();
 const pops = vi.fn();
 
-function Sheet({ name, start }: { name: string; start: boolean }) {
+function Sheet({ name, start, dirty }: { name: string; start: boolean; dirty: boolean }) {
   const [open, set] = useState(start);
   const [typed, setTyped] = useState('');
   setOpen[name] = set;
   return (
     <>
       <button onClick={() => set(true)}>{`open ${name}`}</button>
-      <BottomSheet open={open} onOpenChange={(o) => { onOpenChange(o); set(o); }} title={open ? `${name} title` : ''}>
+      <BottomSheet open={open} onOpenChange={(o) => { onOpenChange(o); set(o); }} title={open ? `${name} title` : ''} dirty={dirty}>
         {open && <><p>{`${name} content`}</p><input aria-label={`${name} field`} defaultValue="" onChange={(e) => setTyped(e.target.value)} />{typed}</>}
       </BottomSheet>
     </>
   );
 }
 const Probe = () => { nav = useAppNavigate(); const l = useLocation(); return <p data-testid="path">{l.pathname}</p>; };
-const show = (open: string[] = ['one'], names = open) =>
-  render(<BrowserRouter><Probe />{names.map((n) => <Sheet key={n} name={n} start={open.includes(n)} />)}</BrowserRouter>);
+const show = (open: string[] = ['one'], names = open, dirty: string[] = []) =>
+  render(<BrowserRouter><Probe />{names.map((n) => <Sheet key={n} name={n} start={open.includes(n)} dirty={dirty.includes(n)} />)}</BrowserRouter>);
 
 const dialog = (name = 'one') => screen.queryAllByRole('dialog', { hidden: true }).find((d) => d.querySelector('h2')!.textContent === `${name} title`) ?? null;
 const y = (name = 'one') => Number(/translate3d\(0(?:px)?, ([-\d.e]+)px/.exec(dialog(name)!.style.transform)![1]);
@@ -245,6 +245,138 @@ describe('history', () => {
     });
 });
 
+describe('unsaved changes', () => {
+  beforeEach(() => { reduced = true; });
+  const question = () => screen.queryByRole('alertdialog', { name: 'Discard changes?' });
+  const type = () => fireEvent.change(screen.getByLabelText('one field'), { target: { value: 'Coffee' } });
+  const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  const kept = () => {
+    expect(dialog()).not.toBeNull();
+    expect(y()).toBe(0);
+    expect(screen.getByLabelText('one field')).toHaveValue('Coffee');
+    expect(screen.getByLabelText('one field').closest('[inert]')).toBeNull();
+    expect(sheetId()).toBeDefined();
+    expect(onOpenChange).not.toHaveBeenCalled();
+  };
+  const closeBy: Record<string, () => unknown> = {
+    X: () => press('Close'),
+    Escape: () => fireEvent.keyDown(document.activeElement!, { key: 'Escape' }),
+    'outside tap': () => fireEvent.pointerDown(document.querySelector('[data-sheet-backdrop]')!),
+    'browser Back': browserBack,
+  };
+  const dirty = async () => {
+    show(['one'], ['one'], ['one']);
+    await settledOpen();
+    await calm();
+    type();
+  };
+
+  it.each(Object.keys(closeBy))('%s on a dirty sheet asks first and keeps it open', async (way) => {
+    await dirty();
+    await closeBy[way]();
+    expect(question()).toBeVisible();
+    expect(question()).toHaveAccessibleDescription('What you entered will be lost.');
+    kept();
+  });
+
+  it('Keep editing returns to the sheet; Discard closes it', async () => {
+    await dirty();
+    await closeBy.X();
+    press('Keep editing');
+    await waitFor(() => expect(question()).toBeNull());
+    kept();
+    await waitFor(() => expect(dialog()).toHaveFocus());
+    await closeBy.X();
+    press('Discard');
+    expect(dialog()).toBeNull();
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    await waitFor(() => expect(question()).toBeNull());
+    await waitFor(() => expect(sheetId()).toBeUndefined());
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    await browserBack();
+    expect(window.location.pathname).toBe('/below');
+  });
+
+  it('after Keep editing, browser Back asks again', async () => { // the history entry was put back
+    await dirty();
+    await browserBack();
+    press('Keep editing');
+    await waitFor(() => expect(question()).toBeNull());
+    await browserBack();
+    expect(question()).toBeVisible();
+    kept();
+    expect(window.location.pathname).toBe('/page');
+  });
+
+  it('browser Back while it asks means Keep editing, and the next Back asks again', async () => {
+    await dirty();
+    await browserBack();
+    await browserBack();
+    await waitFor(() => expect(question()).toBeNull());
+    kept();
+    await browserBack();
+    expect(question()).toBeVisible();
+    kept();
+  });
+
+  it('the parent closing a dirty sheet (saved) does not ask', async () => {
+    await dirty();
+    act(() => setOpen.one(false));
+    expect(question()).toBeNull();
+    expect(dialog()).toBeNull();
+    await waitFor(() => expect(sheetId()).toBeUndefined());
+  });
+
+  it('the parent closing it while it asks takes the question along, also for the next opening', async () => {
+    await dirty();
+    await closeBy.X();
+    act(() => setOpen.one(false));
+    await waitFor(() => expect(question()).toBeNull());
+    expect(dialog()).toBeNull();
+    await waitFor(() => expect(sheetId()).toBeUndefined());
+    act(() => setOpen.one(true));
+    await settledOpen();
+    expect(question()).toBeNull();
+  });
+
+  it('while a saved sheet slides away, nothing asks any more', async () => {
+    reduced = false;
+    await dirty();
+    act(() => setOpen.one(false));
+    await waitFor(() => expect(y()).toBeGreaterThan(0));
+    await closeBy.Escape();
+    expect(question()).toBeNull();
+    await browserBack();
+    expect(dialog()).toBeNull();
+    expect(question()).toBeNull();
+  });
+
+  it('navigating inside the app closes a dirty sheet without asking', async () => {
+    await dirty();
+    act(() => nav.go('/profile'));
+    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/profile'));
+    expect(dialog()).toBeNull();
+    expect(question()).toBeNull();
+    expect(sheetId()).toBeUndefined();
+    await browserBack();
+    expect(window.location.pathname).toBe('/page');
+  });
+
+  it('going back past two sheets at once closes the clean one and asks for the dirty one', async () => {
+    show(['two'], ['two', 'one'], ['one']);
+    act(() => setOpen.one(true));
+    await settledOpen();
+    type();
+    await act(async () => { window.history.go(-2); await vi.waitFor(() => expect(pops).toHaveBeenCalled()); });
+    expect(dialog('two')).toBeNull();
+    expect(question()).toBeVisible();
+    expect(dialog()).not.toBeNull();
+    expect(sheetId()).toBeDefined();
+    expect(window.location.pathname).toBe('/page');
+  });
+});
+
 it('a reload with a sheet open drops its history entry', async () => {
   window.history.pushState({ sheet: 'from before' }, '');
   vi.resetModules();
@@ -304,6 +436,29 @@ describe('touch', () => {
     }
     await settledOpen();
     expect(onOpenChange).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([['held past half', 400, 200], ['flicked', 80, 0]])('%s, a dirty sheet settles open again and asks', async (_, dy, hold) => {
+    show(['one'], ['one'], ['one']);
+    await settledOpen();
+    drag(header(), [[100, dy / 2, 20], [100, dy, 20]]);
+    end(header(), dy, hold);
+    expect(screen.getByRole('alertdialog', { name: 'Discard changes?' })).toBeVisible();
+    await settledOpen();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(sheetId()).toBeDefined();
+  });
+
+  it('discarded, it slides away and cannot be caught', async () => {
+    show(['one'], ['one'], ['one']);
+    await settledOpen();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    await waitFor(() => expect(y()).toBeGreaterThan(50));
+    drag(header(), [[100, -100, 20]]);
+    end(header(), -100);
+    await gone();
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
   });
 
   it('pulling above the top resists', async () => {
