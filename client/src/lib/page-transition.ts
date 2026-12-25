@@ -1,11 +1,20 @@
 export type NavKind = 'push' | 'pop' | 'tab';
 
-const COMMIT_TIMEOUT = 500; // ms to wait for the new page before giving up
+const COMMIT_TIMEOUT = 500; // ms the screen waits for the new page
+const STEP_BACK_TIMEOUT = 2000; // ms a slow step back in history may take before it counts as lost
 const DOUBLE_TAP = 300; // ms during which a tap on a new page can only be the rest of a double tap
 
 const root = document.documentElement;
 
-type Navigation = { kind: NavKind; acted: boolean; shown: () => void; then?: () => void; timer?: number };
+type Navigation = {
+  kind: NavKind;
+  acted: boolean;
+  replyDue: boolean; // it stepped back in history, and the popstate for that has yet to come
+  late: boolean; // the screen no longer waits for it
+  shown: () => void;
+  then?: () => void;
+  timer?: number;
+};
 let nav: Navigation | null = null; // ours, while its page is not on screen yet
 let running: ViewTransition | null = null;
 let guardTimer: number | undefined;
@@ -16,20 +25,30 @@ function stopWaiting() {
   nav = null;
 }
 
+function giveUp() {
+  if (!nav?.replyDue && !nav?.then) return stopWaiting();
+  // The step back still happens. Until then another navigation would start from the wrong history entry.
+  nav.shown();
+  nav.late = true;
+  nav.timer = window.setTimeout(stopWaiting, STEP_BACK_TIMEOUT - COMMIT_TIMEOUT);
+}
+
+export const isNavigating = () => nav !== null;
+
 // Runs `act`, which navigates, inside a browser page transition where there is one. Ignored while an earlier
-// navigation is still waiting for its page (double tap). `then` is a second navigation, for when the first is
-// committed; the transition covers both.
-export function runPageTransition(kind: NavKind, act: () => void, then?: () => void): void {
+// navigation is still waiting for its page (double tap). `act` returns true if it stepped back in history.
+// `then` is a second navigation, for when the first is committed; the transition covers both.
+export function runPageTransition(kind: NavKind, act: () => boolean | void, then?: () => void): void {
   if (nav) return;
   let shown!: () => void;
   const committed = new Promise<void>((resolve) => { shown = resolve; });
-  const mine: Navigation = { kind, acted: false, shown, then };
+  const mine: Navigation = { kind, acted: false, replyDue: false, late: false, shown, then };
   nav = mine;
   const update = () => {
     if (nav !== mine) return; // a browser back got in first
     mine.acted = true;
-    mine.timer = window.setTimeout(stopWaiting, COMMIT_TIMEOUT);
-    act();
+    mine.timer = window.setTimeout(giveUp, COMMIT_TIMEOUT);
+    mine.replyDue = act() === true;
     return committed;
   };
   if (!document.startViewTransition) { update(); return; }
@@ -70,7 +89,11 @@ window.addEventListener('click', (e) => {
 
 // The browser's own back or forward (also the iPhone's edge swipe) animates by itself or not at all
 window.addEventListener('popstate', () => {
-  if (nav?.acted && nav.kind === 'pop') return; // the reply to our own Back
+  if (nav?.replyDue) { // our own step back
+    nav.replyDue = false;
+    if (nav.late) running?.skipTransition(); // it animates without the new page
+    return;
+  }
   running?.skipTransition();
   stopWaiting();
 });

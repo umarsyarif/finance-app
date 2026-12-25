@@ -6,8 +6,10 @@ let ipSeed = 0;
 
 // Every scenario also fails on an uncaught error in the page
 export const test = base.extend<{ noPageErrors: void; humanPace: void }>({
-  // A new page ignores clicks for its first 300ms (double taps), and Playwright is faster than that:
-  // locator actions wait it out. page.touchscreen does not, for scenarios that need a real double tap.
+  // A new page ignores clicks for its first 300ms (double taps), and Playwright is faster than that. This makes
+  // locator actions, and also auto-waiting expects, wait it out. So a state that is gone within 300ms of a
+  // navigation cannot be seen with an expect: use a MutationObserver or page.evaluate. page.touchscreen does not
+  // wait, for scenarios that need a real double tap.
   humanPace: [
     async ({ page }, use) => {
       await page.addLocatorHandler(page.locator('html[data-tap-guard]'), async () => {});

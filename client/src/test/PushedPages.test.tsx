@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
-import { Link, MemoryRouter, Route, Routes, useLocation, useNavigate, type NavigateFunction } from 'react-router-dom';
-import { AppLayout, PUSHED_TITLE, useAppShell } from '@/components/app-layout';
+import { BrowserRouter, Link, MemoryRouter, Route, Routes, useLocation, useNavigate, type NavigateFunction } from 'react-router-dom';
+import { AppLayout, useAppShell } from '@/components/app-layout';
 import { PageTitle, PushedBar } from '@/components/page-header';
-import { parentOf, useAppNavigate } from '@/hooks/use-app-navigate';
+import { parentOf, PUSHED_TITLE, useAppNavigate } from '@/hooks/use-app-navigate';
 import { PULL_THRESHOLD } from '@/hooks/use-pull-to-refresh';
 
 vi.mock('@/lib/axios', () => ({ default: { get: vi.fn().mockResolvedValue({ data: { data: { bills: [] } } }) } }));
@@ -30,8 +30,8 @@ const counter = () => screen.getByRole('button', { name: /^home \d/, hidden: tru
 const Version = () => <p>{`version ${useAppShell().dataVersion}`}</p>;
 const LinkToWallets = () => <Link {...useAppNavigate().linkTo('/wallets')}>wallets link</Link>;
 
-const renderAt = (...entries: (string | { pathname: string; state: object })[]) => render(
-  <MemoryRouter initialEntries={entries}>
+const app = (
+  <>
     <Probe />
     <Routes>
       <Route path="*" element={
@@ -50,8 +50,9 @@ const renderAt = (...entries: (string | { pathname: string; state: object })[]) 
         />
       } />
     </Routes>
-  </MemoryRouter>
+  </>
 );
+const renderAt = (...entries: (string | { pathname: string; state: object })[]) => render(<MemoryRouter initialEntries={entries}>{app}</MemoryRouter>);
 const tabBar = () => screen.queryByRole('navigation', { name: 'Main', hidden: true });
 
 it.each([
@@ -200,6 +201,35 @@ describe.each([['without page transitions', undefined], ['with page transitions'
     if (stub) expect(kinds).toEqual(['pop']);
     act(() => raw(-1));
     expect(path()).toBe('/transactions');
+  });
+
+  it('a browser Back during the step back to the tab page underneath leaves the history as it was', async () => {
+    window.history.replaceState(null, '', '/transactions');
+    render(<BrowserRouter>{app}</BrowserRouter>);
+    await act(async () => nav.go('/'));
+    await act(async () => nav.go('/notifications'));
+    const pops: string[] = [];
+    const onPop = () => {
+      pops.push(window.location.pathname);
+      if (pops.length === 1) window.history.back(); // the user's, right behind the reply to ours
+    };
+    window.addEventListener('popstate', onPop);
+    await act(async () => { // one act: React commits only after both
+      nav.go('/?add=new');
+      await vi.waitFor(() => expect(pops).toEqual(['/', '/transactions']));
+    });
+    expect(window.location.pathname).toBe('/transactions');
+    expect(screen.getByText('transactions page')).toBeInTheDocument();
+    expect(screen.queryByText('add sheet')).toBeNull();
+    await act(async () => { window.history.forward(); await vi.waitFor(() => expect(pops).toHaveLength(3)); });
+    expect(path()).toBe('/');
+    window.removeEventListener('popstate', onPop);
+  });
+
+  it('a tap on the current tab does not undo a page that is still opening', () => {
+    renderAt('/');
+    act(() => { nav.go('/notifications'); nav.go('/'); });
+    expect(path()).toBe('/notifications');
   });
 
   it('names the pushed page after its title', () => {

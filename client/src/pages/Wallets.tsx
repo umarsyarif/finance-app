@@ -14,7 +14,8 @@ import { WalletTile } from '@/components/finance/wallet-icon';
 import { CategoryIcon } from '@/components/finance/category-icon';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
-import { PUSHED_TITLE, useAppShell } from '@/components/app-layout';
+import { useAppShell } from '@/components/app-layout';
+import { PUSHED_TITLE } from '@/hooks/use-app-navigate';
 import axios from '@/lib/axios';
 import { Loading, RowsSkeleton } from '@/components/skeletons';
 

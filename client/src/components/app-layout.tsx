@@ -9,7 +9,7 @@ import { AppFooter } from './app-footer';
 import { AddTransactionSheet } from './finance/add-transaction-sheet';
 import { RefreshCw } from 'lucide-react';
 import { secureStorage } from '@/services/secure-storage.service';
-import { parentOf, type Background } from '@/hooks/use-app-navigate';
+import { parentOf, PUSHED_TITLE, type Background } from '@/hooks/use-app-navigate';
 import { PULL_THRESHOLD, usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { checkForAppUpdate } from '@/lib/app-update';
 import { pageCommitted } from '@/lib/page-transition';
@@ -46,9 +46,6 @@ function usePersisted(key: string) {
   };
   return [value, set] as const;
 }
-
-// Every pushed page gives its h1 this id: it names the page for screen readers
-export const PUSHED_TITLE = 'pushed-title';
 
 const pageWidth = 'w-full max-w-[480px] mx-auto px-6 flex flex-grow flex-col pb-12';
 

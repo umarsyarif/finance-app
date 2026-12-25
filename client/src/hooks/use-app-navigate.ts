@@ -1,5 +1,5 @@
 import { createPath, matchPath, parsePath, useLocation, useNavigate } from 'react-router-dom';
-import { runPageTransition } from '@/lib/page-transition';
+import { isNavigating, runPageTransition } from '@/lib/page-transition';
 
 // The tab page kept alive under a pushed page; travels in history state, so it survives a reload
 export type Background = { pathname: string; search: string; hash: string };
@@ -15,12 +15,17 @@ const parents: Record<string, string> = {
 export const parentOf = (pathname: string): string | undefined =>
   Object.entries(parents).find(([path]) => matchPath(path, pathname))?.[1];
 
+// Every pushed page gives its h1 this id: it names the page for screen readers
+export const PUSHED_TITLE = 'pushed-title';
+
 // Navigation between pages of the app shell
 export function useAppNavigate() {
   const location = useLocation();
   const navigate = useNavigate();
   const { pathname, search, hash } = location;
   const onPushed = parentOf(pathname) !== undefined;
+
+  const stepBack = () => { navigate(-1); return true; };
 
   const go = (to: string, state?: object) => {
     // A pushed page only ever sits one level above a tab page, so whatever opens from one takes its place.
@@ -30,16 +35,17 @@ export function useAppNavigate() {
     const toPushed = parentOf(target) !== undefined;
     const background: Background | undefined = onPushed ? location.state?.background : { pathname, search, hash };
     const open = () => { navigate(to, { replace, state: toPushed ? { ...state, background } : state }); };
-    if (target === pathname) open();
+    if (target === pathname) {
+      if (!isNavigating()) open();
+    }
     // The tab page already underneath: step back to its entry and change that, or history would list it twice
-    else if (onPushed && target === background?.pathname) runPageTransition('pop', () => { navigate(-1); }, open);
+    else if (onPushed && target === background?.pathname) runPageTransition('pop', stepBack, open);
     else runPageTransition(toPushed ? 'push' : onPushed ? 'pop' : 'tab', open);
   };
 
-  const back = () => runPageTransition('pop', () => {
-    if (location.state?.background) navigate(-1);
-    else navigate(parentOf(pathname) ?? '/', { replace: true });
-  });
+  const back = () => runPageTransition('pop', location.state?.background
+    ? stepBack
+    : () => { navigate(parentOf(pathname) ?? '/', { replace: true }); });
 
   // Spread on a Link or NavLink. Modified clicks (new tab, ...) are left to the browser.
   const linkTo = (to: string) => ({

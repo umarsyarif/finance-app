@@ -14,6 +14,7 @@ class FakeTransition {
 }
 let transitions: FakeTransition[];
 let act: ReturnType<typeof vi.fn<() => void>>;
+const stepBack = () => true; // an act that went back in history
 let runPageTransition: typeof import('@/lib/page-transition').runPageTransition;
 let pageCommitted: typeof import('@/lib/page-transition').pageCommitted;
 
@@ -140,6 +141,48 @@ describe('runPageTransition', () => {
   });
 });
 
+describe('a slow step back', () => {
+  it('keeps its second step after the transition has given up', async () => {
+    const second = vi.fn();
+    runPageTransition('pop', stepBack, second);
+    transitions[0].run();
+    vi.advanceTimersByTime(550);
+    expect(await settled(transitions[0].updateDone)).toBe(true);
+    runPageTransition('pop', act); // a second tap must not step back again
+    expect(transitions).toHaveLength(1);
+    browserBack(); // the reply
+    expect(transitions[0].skipTransition).toHaveBeenCalled(); // its page is not in this animation
+    pageCommitted();
+    expect(second).toHaveBeenCalledTimes(1);
+    pageCommitted();
+    runPageTransition('push', act);
+    expect(transitions).toHaveLength(2);
+  });
+
+  it('also when only the commit is slow', () => {
+    const second = vi.fn();
+    runPageTransition('pop', stepBack, second);
+    transitions[0].run();
+    vi.advanceTimersByTime(490);
+    browserBack();
+    vi.advanceTimersByTime(60);
+    pageCommitted();
+    expect(second).toHaveBeenCalledTimes(1);
+  });
+
+  it('that never gets a reply lets go after 2s', () => {
+    const second = vi.fn();
+    runPageTransition('pop', stepBack, second);
+    transitions[0].run();
+    vi.advanceTimersByTime(2000);
+    runPageTransition('push', act);
+    expect(transitions).toHaveLength(2);
+    transitions[1].run();
+    pageCommitted();
+    expect(second).not.toHaveBeenCalled();
+  });
+});
+
 describe('browser back', () => {
   it('stops our running animation and the wait for the page', async () => {
     runPageTransition('push', act);
@@ -169,11 +212,31 @@ describe('browser back', () => {
   });
 
   it('the reply to our own Back keeps animating', async () => {
-    runPageTransition('pop', act);
+    runPageTransition('pop', stepBack);
     transitions[0].run();
     browserBack();
     expect(transitions[0].skipTransition).not.toHaveBeenCalled();
     expect(await settled(transitions[0].updateDone)).toBe(false);
+  });
+
+  it('a second one before our step back is committed drops the second step', async () => {
+    const second = vi.fn();
+    runPageTransition('pop', stepBack, second);
+    transitions[0].run();
+    browserBack(); // the reply
+    browserBack(); // the user
+    expect(transitions[0].skipTransition).toHaveBeenCalled();
+    expect(await settled(transitions[0].updateDone)).toBe(true);
+    pageCommitted();
+    expect(second).not.toHaveBeenCalled();
+  });
+
+  it('during a pop that replaces the page is never a reply', async () => {
+    runPageTransition('pop', act);
+    transitions[0].run();
+    browserBack();
+    expect(transitions[0].skipTransition).toHaveBeenCalled();
+    expect(await settled(transitions[0].updateDone)).toBe(true);
   });
 
   it('never starts a transition', () => {
