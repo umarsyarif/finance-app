@@ -5,7 +5,16 @@ export const PASSWORD = 'password123';
 let ipSeed = 0;
 
 // Every scenario also fails on an uncaught error in the page
-export const test = base.extend<{ noPageErrors: void }>({
+export const test = base.extend<{ noPageErrors: void; humanPace: void }>({
+  // A new page ignores clicks for its first 300ms (double taps), and Playwright is faster than that:
+  // locator actions wait it out. page.touchscreen does not, for scenarios that need a real double tap.
+  humanPace: [
+    async ({ page }, use) => {
+      await page.addLocatorHandler(page.locator('html[data-tap-guard]'), async () => {});
+      await use();
+    },
+    { auto: true },
+  ],
   noPageErrors: [
     async ({ page }, use) => {
       const errors: string[] = [];

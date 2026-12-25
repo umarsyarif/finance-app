@@ -12,6 +12,7 @@ import { secureStorage } from '@/services/secure-storage.service';
 import { parentOf, type Background } from '@/hooks/use-app-navigate';
 import { PULL_THRESHOLD, usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { checkForAppUpdate } from '@/lib/app-update';
+import { pageCommitted } from '@/lib/page-transition';
 import { cn } from '@/lib/utils';
 
 export interface AppShellContext {
@@ -46,6 +47,9 @@ function usePersisted(key: string) {
   return [value, set] as const;
 }
 
+// Every pushed page gives its h1 this id: it names the page for screen readers
+export const PUSHED_TITLE = 'pushed-title';
+
 const pageWidth = 'w-full max-w-[480px] mx-auto px-6 flex flex-grow flex-col pb-12';
 
 // Both props are <Route> elements. A pushed page covers the tab page it was opened from, which stays mounted.
@@ -73,6 +77,8 @@ export function AppLayout({ tabs, pushed }: { tabs: React.ReactNode; pushed: Rea
       opener.current = null;
     }
   }, [pushedPath]);
+  // Lets the page transition start, now that the new page is in place
+  useLayoutEffect(() => pageCommitted(), [location.key]);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const [draft, setDraft] = useState<TransactionDraft | undefined>();
@@ -143,6 +149,8 @@ export function AppLayout({ tabs, pushed }: { tabs: React.ReactNode; pushed: Rea
             key={pushedPath}
             ref={pushedPage}
             data-testid="pushed-page"
+            role="region"
+            aria-labelledby={PUSHED_TITLE}
             tabIndex={-1}
             className="absolute inset-0 z-[45] flex flex-col overflow-y-auto overscroll-y-contain bg-background outline-none"
           >

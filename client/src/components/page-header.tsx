@@ -3,7 +3,8 @@ import { useAppNavigate } from "@/hooks/use-app-navigate"
 import { cn } from "@/lib/utils"
 
 // Page title block from DESIGN.md: optional eyebrow, one Display title, optional pill action
-export function PageTitle({ eyebrow, title, action, className }: {
+export function PageTitle({ id, eyebrow, title, action, className }: {
+  id?: string // of the h1
   eyebrow?: string
   title: string
   action?: React.ReactNode
@@ -13,7 +14,7 @@ export function PageTitle({ eyebrow, title, action, className }: {
     <section className={cn("flex items-end justify-between gap-4 pt-4 pb-6", className)}>
       <div className="min-w-0">
         {eyebrow && <p className="text-sm text-muted-foreground">{eyebrow}</p>}
-        <h1 className="text-[32px] font-bold leading-[1.1] tracking-[-0.02em]">{title}</h1>
+        <h1 id={id} className="text-[32px] font-bold leading-[1.1] tracking-[-0.02em]">{title}</h1>
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </section>

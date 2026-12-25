@@ -14,7 +14,7 @@ import { WalletTile } from '@/components/finance/wallet-icon';
 import { CategoryIcon } from '@/components/finance/category-icon';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
-import { useAppShell } from '@/components/app-layout';
+import { PUSHED_TITLE, useAppShell } from '@/components/app-layout';
 import axios from '@/lib/axios';
 import { Loading, RowsSkeleton } from '@/components/skeletons';
 
@@ -92,6 +92,7 @@ export function Wallets() {
     <>
       <PushedBar />
       <PageTitle
+        id={PUSHED_TITLE}
         eyebrow="Accounts"
         title="Wallets"
         action={

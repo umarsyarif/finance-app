@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { FilterChips } from '@/components/finance/filter-chips';
 import { NotificationCard } from '@/components/notifications/notification-card';
 import { PushedBar } from '@/components/page-header';
-import { useAppShell } from '@/components/app-layout';
+import { PUSHED_TITLE, useAppShell } from '@/components/app-layout';
 import { useAppNavigate } from '@/hooks/use-app-navigate';
 import { useNotifications, type AppNotification } from '@/hooks/use-notifications';
 import { pushStatus, type PushStatus } from '@/services/push.service';
@@ -68,7 +68,7 @@ export default function Notifications() {
       <PushedBar />
       <section className="flex items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-[32px] font-bold leading-[1.1] tracking-[-0.02em]">Notifications</h1>
+          <h1 id={PUSHED_TITLE} className="text-[32px] font-bold leading-[1.1] tracking-[-0.02em]">Notifications</h1>
           {loading && items.length === 0
             ? <Bone className="mt-1.5 h-3.5 w-24" />
             : <p className="text-sm text-muted-foreground">{unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}</p>}

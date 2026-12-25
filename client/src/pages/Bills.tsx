@@ -6,7 +6,7 @@ import { PageTitle, PillButton, PushedBar } from '@/components/page-header';
 import { FormSheet } from '@/components/assets/form-sheet';
 import { BillForm } from '@/components/bills/bill-form';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
-import { useAppShell } from '@/components/app-layout';
+import { PUSHED_TITLE, useAppShell } from '@/components/app-layout';
 import { useBills, type Bill } from '@/hooks/use-bills';
 import { formatCurrency } from '@/lib/format-utils';
 import { CardSkeleton, Loading } from '@/components/skeletons';
@@ -40,7 +40,7 @@ export default function Bills() {
   return (
     <>
       <PushedBar />
-      <PageTitle eyebrow="Money" title="Bills" action={<PillButton onClick={() => setEditing('new')}><Plus />Add bill</PillButton>} />
+      <PageTitle id={PUSHED_TITLE} eyebrow="Money" title="Bills" action={<PillButton onClick={() => setEditing('new')}><Plus />Add bill</PillButton>} />
       {error && <p role="alert" className="text-sm text-expense">{error}</p>}
       {loading && bills.length === 0 && !error && (
         <Loading className="space-y-3"><CardSkeleton lines={1} /><CardSkeleton lines={1} /><CardSkeleton lines={1} /></Loading>

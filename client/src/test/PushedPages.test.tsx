@@ -2,8 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { Link, MemoryRouter, Route, Routes, useLocation, useNavigate, type NavigateFunction } from 'react-router-dom';
-import { AppLayout, useAppShell } from '@/components/app-layout';
-import { PushedBar } from '@/components/page-header';
+import { AppLayout, PUSHED_TITLE, useAppShell } from '@/components/app-layout';
+import { PageTitle, PushedBar } from '@/components/page-header';
 import { parentOf, useAppNavigate } from '@/hooks/use-app-navigate';
 import { PULL_THRESHOLD } from '@/hooks/use-pull-to-refresh';
 
@@ -18,7 +18,7 @@ const Probe = () => {
   nav = useAppNavigate();
   raw = useNavigate();
   const l = useLocation();
-  return <div data-testid="path">{l.pathname + l.search}</div>;
+  return <div data-testid="path">{l.pathname + l.search + l.hash}</div>;
 };
 const path = () => screen.getByTestId('path').textContent;
 
@@ -43,7 +43,7 @@ const renderAt = (...entries: (string | { pathname: string; state: object })[]) 
             <Route path="*" element={<p>404 page</p>} />
           </>}
           pushed={<>
-            <Route path="wallets" element={<><PushedBar /><p>wallets page</p><Version /></>} />
+            <Route path="wallets" element={<><PushedBar /><PageTitle id={PUSHED_TITLE} title="Wallets" /><p>wallets page</p><Version /></>} />
             <Route path="bills" element={<p>bills page</p>} />
             <Route path="notifications" element={<p>notifications page</p>} />
           </>}
@@ -54,11 +54,23 @@ const renderAt = (...entries: (string | { pathname: string; state: object })[]) 
 );
 const tabBar = () => screen.queryByRole('navigation', { name: 'Main', hidden: true });
 
-describe('pushed pages', () => {
-  it.each([
-    ['/transactions/abc', '/transactions'], ['/wallets', '/profile'], ['/bills', '/profile'], ['/notifications', '/'],
-    ['/wallets/', '/profile'], ['/transactions', undefined], ['/transactions/', undefined], ['/', undefined], ['/nope', undefined],
-  ])('parentOf(%s) is %s', (path, parent) => expect(parentOf(path)).toBe(parent));
+it.each([
+  ['/transactions/abc', '/transactions'], ['/wallets', '/profile'], ['/bills', '/profile'], ['/notifications', '/'],
+  ['/wallets/', '/profile'], ['/transactions', undefined], ['/transactions/', undefined], ['/', undefined], ['/nope', undefined],
+])('parentOf(%s) is %s', (path, parent) => expect(parentOf(path)).toBe(parent));
+
+const kinds: (string | undefined)[] = []; // of the transitions the app started
+const startViewTransition = (update: () => Promise<void>) => {
+  kinds.push(document.documentElement.dataset.nav);
+  const finished = Promise.resolve(update());
+  return { ready: finished, finished, skipTransition: () => {} };
+};
+describe.each([['without page transitions', undefined], ['with page transitions', startViewTransition]])('pushed pages %s', (_, stub) => {
+  beforeEach(() => {
+    kinds.length = 0;
+    if (stub) document.startViewTransition = stub as unknown as typeof document.startViewTransition;
+  });
+  afterEach(() => { delete (document as Partial<Document>).startViewTransition; });
 
   it('keeps the covered page mounted, inert and in its state', () => {
     renderAt('/');
@@ -160,9 +172,60 @@ describe('pushed pages', () => {
     counter().focus();
     act(() => nav.go('/wallets'));
     expect(screen.getByTestId('pushed-page')).toHaveFocus();
+    delete document.documentElement.dataset.tapGuard; // as if the tap that opened it was long ago
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(path()).toBe('/');
     expect(counter()).toHaveFocus();
+  });
+
+  it('two Backs in one tick go back once', () => {
+    renderAt('/transactions', '/');
+    act(() => nav.go('/wallets'));
+    act(() => { nav.back(); nav.back(); });
+    expect(path()).toBe('/');
+  });
+
+  it.each([
+    ['/?add=new', '/'], ['/?month=2026-09', '/?month=2026-09'], ['/', '/'], ['/#notifications', '/#notifications'],
+  ])('going to %s, the tab page already underneath, steps back to it instead of listing it twice', (to, url) => {
+    renderAt('/transactions', '/');
+    fireEvent.click(counter());
+    act(() => nav.go('/notifications'));
+    kinds.length = 0;
+    act(() => nav.go(to));
+    expect(path()).toBe(url);
+    expect(screen.queryByTestId('pushed-page')).toBeNull();
+    expect(counter()).toHaveTextContent('1');
+    if (to.includes('add')) expect(screen.getByText('add sheet')).toBeInTheDocument();
+    if (stub) expect(kinds).toEqual(['pop']);
+    act(() => raw(-1));
+    expect(path()).toBe('/transactions');
+  });
+
+  it('names the pushed page after its title', () => {
+    renderAt('/');
+    act(() => nav.go('/wallets'));
+    expect(screen.getByRole('region', { name: 'Wallets' })).toBe(screen.getByTestId('pushed-page'));
+  });
+
+  if (stub) it('slides pushed pages, fades tabs, and leaves the same page and the browser back alone', () => {
+    renderAt('/');
+    const steps: [() => void, string[]][] = [
+      [() => nav.go('/?x=1'), []],
+      [() => nav.go('/wallets'), ['push']],
+      [() => nav.go('/bills'), ['push']],
+      [() => nav.back(), ['pop']],
+      [() => nav.go('/transactions'), ['tab']],
+      [() => nav.go('/transactions'), []],
+      [() => nav.go('/bills'), ['push']],
+      [() => nav.go('/profile'), ['pop']],
+      [() => raw(-1), []],
+    ];
+    for (const [step, expected] of steps) {
+      kinds.length = 0;
+      act(step);
+      expect(kinds).toEqual(expected);
+    }
   });
 
   it('?add= on a pushed page opens the sheet and keeps the page underneath', () => {

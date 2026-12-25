@@ -1,4 +1,5 @@
 import { createPath, matchPath, parsePath, useLocation, useNavigate } from 'react-router-dom';
+import { runPageTransition } from '@/lib/page-transition';
 
 // The tab page kept alive under a pushed page; travels in history state, so it survives a reload
 export type Background = { pathname: string; search: string; hash: string };
@@ -25,15 +26,20 @@ export function useAppNavigate() {
     // A pushed page only ever sits one level above a tab page, so whatever opens from one takes its place.
     // Opening the current URL again adds no history entry, as with a plain Link.
     const replace = onPushed || to === createPath(location);
-    if (parentOf(parsePath(to).pathname ?? pathname) === undefined) return navigate(to, { replace, state });
+    const target = parsePath(to).pathname ?? pathname;
+    const toPushed = parentOf(target) !== undefined;
     const background: Background | undefined = onPushed ? location.state?.background : { pathname, search, hash };
-    navigate(to, { replace, state: { ...state, background } });
+    const open = () => { navigate(to, { replace, state: toPushed ? { ...state, background } : state }); };
+    if (target === pathname) open();
+    // The tab page already underneath: step back to its entry and change that, or history would list it twice
+    else if (onPushed && target === background?.pathname) runPageTransition('pop', () => { navigate(-1); }, open);
+    else runPageTransition(toPushed ? 'push' : onPushed ? 'pop' : 'tab', open);
   };
 
-  const back = () => {
+  const back = () => runPageTransition('pop', () => {
     if (location.state?.background) navigate(-1);
     else navigate(parentOf(pathname) ?? '/', { replace: true });
-  };
+  });
 
   // Spread on a Link or NavLink. Modified clicks (new tab, ...) are left to the browser.
   const linkTo = (to: string) => ({

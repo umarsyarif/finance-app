@@ -145,9 +145,40 @@
   .dark .shadow-resting { box-shadow: none; }
 }
 
+/* Page transitions (lib/page-transition.ts sets data-nav while one runs) */
+/* Taps go through to the page. Browsers may still ignore them until the animation ends, so no animation may outlast
+   its duration below: hence the group rules, whose default is 250ms. */
+::view-transition { pointer-events: none; }
+html[data-nav='tab'] nav[aria-label='Main'] { view-transition-name: tab-bar; } /* only here, or it draws over a sliding page */
+html[data-nav='tab']::view-transition-group(*) { animation-duration: 150ms; }
+html[data-nav='tab']::view-transition-old(root), html[data-nav='tab']::view-transition-new(root) { animation-duration: 150ms; }
+html[data-nav='tab']::view-transition-old(tab-bar) { display: none; }
+html[data-nav='tab']::view-transition-new(tab-bar) { animation: none; }
+html:is([data-nav='push'], [data-nav='pop'])::view-transition-old(root),
+html:is([data-nav='push'], [data-nav='pop'])::view-transition-new(root) {
+  mix-blend-mode: normal;
+  /* not the shorthand: without a name in it, the production CSS build turns it into "none" */
+  animation-duration: 350ms; animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1); animation-fill-mode: both;
+}
+html[data-nav='push']::view-transition-old(root) { animation-name: page-under; }
+html[data-nav='push']::view-transition-new(root) { animation-name: page-over; }
+html[data-nav='pop']::view-transition-old(root) { animation-name: page-over-out; z-index: 1; }
+html[data-nav='pop']::view-transition-new(root) { animation-name: page-under-back; }
+@keyframes page-over { from { transform: translateX(100%); } }
+@keyframes page-under { to { transform: translateX(-25%); filter: brightness(0.85); } }
+/* own keyframes: animation-direction: reverse would also reverse the easing */
+@keyframes page-over-out { to { transform: translateX(100%); } }
+@keyframes page-under-back { from { transform: translateX(-25%); filter: brightness(0.85); } }
+@keyframes page-fade-in { from { opacity: 0; } }
+@keyframes page-fade-out { to { opacity: 0; } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+  /* !important: the rules above are more specific */
+  ::view-transition-group(*) { animation-duration: 120ms !important; }
+  ::view-transition-old(root) { animation: 120ms ease page-fade-out both !important; mix-blend-mode: plus-lighter !important; }
+  ::view-transition-new(root) { animation: 120ms ease page-fade-in both !important; mix-blend-mode: plus-lighter !important; }
 }

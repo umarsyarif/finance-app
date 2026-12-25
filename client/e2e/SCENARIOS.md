@@ -156,3 +156,9 @@ regression suite `app.e2e.ts`.
 | NV3 | Home → card arrow → rename the wallet → Back | Home shows the new name without a page reload |
 | NV4 | Browser Back from Wallets | The same Profile at the same scroll position |
 | NV5 | Pull down on Wallets while Profile underneath is scrolled | Wallets shows a wallet added elsewhere, without a page reload; Profile does not move |
+| NV6 | Double-click, double-tap and click twice at once on a wallet card's arrow, then Back | Wallets opens once; one Back returns to Home |
+| NV7 | NV1–NV3 with reduced motion | Same results |
+| NV8 | NV1–NV3 in a browser without page transitions | Same results |
+| NV9 | Browser Back and Forward | No animation of ours; our own Back does animate |
+| NV10 | Double-tap a Profile row, Back, and Back over Home (where the avatar lies under it); with and without page transitions | Each acts once; the page that opens gets no click |
+| NV11 | Transactions → Home → bell → double-tap a notification that opens Home; with and without page transitions | The same Home with the Add sheet open; one browser Back leaves Home for Transactions |
