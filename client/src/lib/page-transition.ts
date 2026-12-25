@@ -9,7 +9,7 @@ const root = document.documentElement;
 type Navigation = {
   kind: NavKind;
   acted: boolean;
-  replyDue: boolean; // it stepped back in history, and the popstate for that has yet to come
+  replyAt?: number; // it stepped back in history and will land on this entry; unset again once there
   late: boolean; // the screen no longer waits for it
   shown: () => void;
   then?: () => void;
@@ -19,6 +19,10 @@ let nav: Navigation | null = null; // ours, while its page is not on screen yet
 let running: ViewTransition | null = null;
 let guardTimer: number | undefined;
 
+// React Router numbers the history entries. A bottom sheet's entry has the number of its page (lib/sheet-history.ts).
+const currentEntry = (): number => window.history.state?.idx;
+let entry = currentEntry(); // the one we are on; a popstate tells only where it has landed
+
 function stopWaiting() {
   clearTimeout(nav?.timer);
   nav?.shown();
@@ -26,7 +30,7 @@ function stopWaiting() {
 }
 
 function giveUp() {
-  if (!nav?.replyDue && !nav?.then) return stopWaiting();
+  if (nav?.replyAt === undefined && !nav?.then) return stopWaiting();
   // The step back still happens. Until then another navigation would start from the wrong history entry.
   nav.shown();
   nav.late = true;
@@ -42,13 +46,14 @@ export function runPageTransition(kind: NavKind, act: () => boolean | void, then
   if (nav) return;
   let shown!: () => void;
   const committed = new Promise<void>((resolve) => { shown = resolve; });
-  const mine: Navigation = { kind, acted: false, replyDue: false, late: false, shown, then };
+  const mine: Navigation = { kind, acted: false, late: false, shown, then };
   nav = mine;
   const update = () => {
     if (nav !== mine) return; // a browser back got in first
     mine.acted = true;
     mine.timer = window.setTimeout(giveUp, COMMIT_TIMEOUT);
-    mine.replyDue = act() === true;
+    if (act() === true) mine.replyAt = entry - 1;
+    entry = currentEntry();
     return committed;
   };
   if (!document.startViewTransition) { update(); return; }
@@ -65,6 +70,7 @@ export function runPageTransition(kind: NavKind, act: () => boolean | void, then
 
 // The router applies a navigation later, in its own React transition, so AppLayout reports each new location here
 export function pageCommitted(): void {
+  entry = currentEntry();
   if (!nav?.acted) return;
   const { kind, then } = nav;
   if (then) {
@@ -89,11 +95,15 @@ window.addEventListener('click', (e) => {
 
 // The browser's own back or forward (also the iPhone's edge swipe) animates by itself or not at all
 window.addEventListener('popstate', () => {
-  if (nav?.replyDue) { // our own step back
-    nav.replyDue = false;
+  const from = entry;
+  entry = currentEntry();
+  if (entry === from) return; // a sheet's entry came or went: the page stays
+  if (nav?.replyAt !== undefined && nav.replyAt === entry) { // our own step back
+    nav.replyAt = undefined;
     if (nav.late) running?.skipTransition(); // it animates without the new page
     return;
   }
+  // Also when a step back of ours is due but lands elsewhere: the browser merged it with the user's
   running?.skipTransition();
   stopWaiting();
 });

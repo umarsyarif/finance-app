@@ -161,3 +161,20 @@ export async function pullDown(page: Page, distance = 220) {
     fire('touchend', 100 + d);
   }, distance);
 }
+
+type Point = { x: number; y: number };
+// One finger, as the browser itself sees it: it also scrolls, unless the page prevents that.
+// `ms`: how long the movement takes; `hold`: how long the finger then rests before it is lifted
+export async function touchDrag(page: Page, from: Point, to: Point, { ms = 200, hold = 0 }: { ms?: number; hold?: number } = {}) {
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: Point[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+  const steps = Math.max(3, Math.round(ms / 16));
+  await touch('touchStart', [from]);
+  for (let i = 1; i <= steps; i++) {
+    await page.waitForTimeout(ms / steps);
+    await touch('touchMove', [{ x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps }]);
+  }
+  await page.waitForTimeout(hold);
+  await touch('touchEnd', []);
+  await cdp.detach();
+}

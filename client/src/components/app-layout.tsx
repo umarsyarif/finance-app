@@ -85,7 +85,8 @@ export function AppLayout({ tabs, pushed }: { tabs: React.ReactNode; pushed: Rea
     if (!add) return;
     const next = new URLSearchParams(searchParams);
     next.delete('add');
-    setSearchParams(next, { replace: true, state: location.state }); // a re-render or Back must not reopen it
+    // A re-render or Back must not reopen it. This comes first: the open sheet puts a history entry of its own on top.
+    setSearchParams(next, { replace: true, state: location.state });
     if (add === 'new') { setDraft(undefined); setIsAddOpen(true); return; }
     const billId = add.startsWith('bill:') ? add.slice(5) : null;
     if (!billId) return;

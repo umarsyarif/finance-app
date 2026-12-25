@@ -1,10 +1,4 @@
-import { 
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet';
+import { BottomSheet } from '@/components/bottom-sheet';
 import { Transaction } from './transactions-list';
 import { TransferForm } from './transfer-form';
 import { TransactionForm } from './transaction-form';
@@ -29,16 +23,15 @@ export function EditTransactionSheet({
   };
 
   return (
-    <Sheet open={isOpen} onOpenChange={onClose}>
-      <SheetContent side="bottom" className="mx-auto max-h-[92vh] max-w-[480px] overflow-y-auto rounded-t-[28px] px-6 pb-8">
-        <SheetHeader className="px-0">
-          <SheetTitle className="text-[19px] font-bold">{transaction.transferId ? 'Edit transfer' : 'Edit transaction'}</SheetTitle>
-          <SheetDescription className="sr-only">Change this transaction's details.</SheetDescription>
-        </SheetHeader>
-        {transaction.transferId
-          ? <TransferForm transaction={transaction} onSuccess={handleSuccess} />
-          : <TransactionForm transaction={transaction} onSuccess={handleSuccess} submitButtonText="Save changes" />}
-      </SheetContent>
-    </Sheet>
+    <BottomSheet
+      open={isOpen}
+      onOpenChange={onClose}
+      title={transaction.transferId ? 'Edit transfer' : 'Edit transaction'}
+      description="Change this transaction's details."
+    >
+      {transaction.transferId
+        ? <TransferForm transaction={transaction} onSuccess={handleSuccess} />
+        : <TransactionForm transaction={transaction} onSuccess={handleSuccess} submitButtonText="Save changes" />}
+    </BottomSheet>
   );
 }

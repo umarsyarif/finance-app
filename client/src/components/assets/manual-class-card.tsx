@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { isAxiosError } from 'axios';
 import axios from '@/lib/axios';
 import { PillButton } from '@/components/page-header';
-import { FormSheet } from '@/components/assets/form-sheet';
+import { BottomSheet } from '@/components/bottom-sheet';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { ASSET_CLASS_UI } from '@/components/assets/asset-classes';
 import { LotForm, type Lot } from '@/components/assets/lot-form';
@@ -77,7 +77,7 @@ export function ManualClassCard({ assetClass, holding, currency, onChanged }: {
         <PillButton onClick={() => setForm({ lot: null })}><Plus /> Add purchase</PillButton>
       </div>
 
-      <FormSheet open={listOpen} onOpenChange={setListOpen} title="Purchases">
+      <BottomSheet open={listOpen} onOpenChange={() => { setListOpen(false); setToDelete(null); }} title="Purchases">
         {lots.length === 0 ? (
           <p className="py-6 text-center text-muted-foreground">Nothing recorded yet</p>
         ) : (
@@ -95,11 +95,11 @@ export function ManualClassCard({ assetClass, holding, currency, onChanged }: {
             ))}
           </ul>
         )}
-      </FormSheet>
+      </BottomSheet>
 
-      <FormSheet open={!!form} onOpenChange={(o) => !o && setForm(null)} title={form?.lot ? 'Edit entry' : 'Add purchase'}>
+      <BottomSheet open={!!form} onOpenChange={(o) => !o && setForm(null)} title={form?.lot ? 'Edit entry' : 'Add purchase'}>
         {form && <LotForm assetClass={assetClass} currency={currency} lot={form.lot} onSaved={saved} />}
-      </FormSheet>
+      </BottomSheet>
 
       <ConfirmationModal
         isOpen={!!toDelete}

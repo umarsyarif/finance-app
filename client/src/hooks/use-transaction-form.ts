@@ -181,12 +181,6 @@ export function useTransactionForm({ type, transaction, onSuccess, defaultWallet
 
       setSubmitSuccess(true);
       onSuccess?.();
-
-      // Reset form for new transactions
-      if (!transaction) {
-        resetForm();
-      }
-
     } catch (err: any) {
       console.error('Failed to submit transaction:', err);
       setSubmitError(err.response?.data?.message || 'Failed to submit transaction');

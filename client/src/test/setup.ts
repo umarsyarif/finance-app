@@ -11,3 +11,5 @@ beforeEach(() => {
 // jsdom lacks these; Radix Select needs them
 Element.prototype.hasPointerCapture = () => false;
 Element.prototype.scrollIntoView = () => {};
+// Nor this. Reduced motion, so that bottom sheets open and close at once
+window.matchMedia ??= ((query: string) => ({ matches: query.includes('reduced-motion'), addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;

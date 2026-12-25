@@ -3,7 +3,7 @@ import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import axios from '@/lib/axios';
 import { PageTitle, PillButton, PushedBar } from '@/components/page-header';
-import { FormSheet } from '@/components/assets/form-sheet';
+import { BottomSheet } from '@/components/bottom-sheet';
 import { BillForm } from '@/components/bills/bill-form';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { useAppShell } from '@/components/app-layout';
@@ -68,11 +68,11 @@ export default function Bills() {
           </button>
         ))}
       </div>
-      <FormSheet open={editing !== null} onOpenChange={(o) => !o && setEditing(null)} title={editing === 'new' ? 'Add bill' : 'Edit bill'}>
+      <BottomSheet open={editing !== null} onOpenChange={() => { setEditing(null); setDeleting(false); }} title={editing === 'new' ? 'Add bill' : 'Edit bill'}>
         {editing !== null && (
           <BillForm key={editing === 'new' ? 'new' : editing.id} bill={editing === 'new' ? null : editing} onSaved={saved} onDelete={() => setDeleting(true)} />
         )}
-      </FormSheet>
+      </BottomSheet>
       <ConfirmationModal isOpen={deleting} onClose={() => setDeleting(false)} onConfirm={remove} title="Delete bill?" description="This bill and its reminders will be removed." confirmText="Delete" />
     </>
   );

@@ -26,7 +26,12 @@ const settled = async (p: Promise<unknown>) => {
   await flush();
   return done;
 };
-const browserBack = () => window.dispatchEvent(new PopStateEvent('popstate'));
+// The tests start on entry 5 of the history; React Router numbers its entries, and a sheet's has the number of its page
+const land = (idx: number, state = {}) => {
+  window.history.replaceState({ idx, ...state }, '');
+  window.dispatchEvent(new PopStateEvent('popstate'));
+};
+const browserBack = () => land(window.history.state.idx - 1);
 
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -38,6 +43,8 @@ beforeEach(async () => {
     return vt;
   }) as unknown as typeof document.startViewTransition;
   ({ runPageTransition, pageCommitted } = await import('@/lib/page-transition'));
+  window.history.replaceState({ idx: 5 }, '');
+  pageCommitted();
 });
 afterEach(async () => {
   browserBack(); // ends a navigation the test left waiting
@@ -231,6 +238,25 @@ describe('browser back', () => {
     expect(second).not.toHaveBeenCalled();
   });
 
+  it('merged with our step back into one lands further back: the second step is dropped', async () => {
+    const second = vi.fn();
+    runPageTransition('pop', stepBack, second);
+    transitions[0].run();
+    land(3);
+    expect(transitions[0].skipTransition).toHaveBeenCalled();
+    expect(await settled(transitions[0].updateDone)).toBe(true);
+    pageCommitted();
+    expect(second).not.toHaveBeenCalled();
+  });
+
+  it('right after our push, before the new page is there, cancels it', async () => {
+    runPageTransition('push', () => window.history.replaceState({ idx: 6 }, ''));
+    transitions[0].run();
+    land(5);
+    expect(transitions[0].skipTransition).toHaveBeenCalled();
+    expect(await settled(transitions[0].updateDone)).toBe(true);
+  });
+
   it('during a pop that replaces the page is never a reply', async () => {
     runPageTransition('pop', act);
     transitions[0].run();
@@ -239,11 +265,47 @@ describe('browser back', () => {
     expect(await settled(transitions[0].updateDone)).toBe(true);
   });
 
+  it('onto an entry the router has not numbered does no harm', () => {
+    const failed = vi.fn();
+    window.addEventListener('error', failed);
+    window.history.replaceState(null, '');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    window.removeEventListener('error', failed);
+    expect(failed).not.toHaveBeenCalled();
+    land(5);
+  });
+
   it('never starts a transition', () => {
     browserBack();
     pageCommitted();
     expect(transitions).toHaveLength(0);
     expect(nav()).toBeUndefined();
+  });
+});
+
+describe('a sheet taking its entry out of the history', () => {
+  it('is not the reply to our own step back', async () => {
+    const second = vi.fn();
+    runPageTransition('pop', stepBack, second);
+    transitions[0].run();
+    land(5); // the sheet's
+    expect(transitions[0].skipTransition).not.toHaveBeenCalled();
+    expect(await settled(transitions[0].updateDone)).toBe(false);
+    land(4); // the reply
+    land(4); // stepping over the entry of an older sheet on that page
+    expect(transitions[0].skipTransition).not.toHaveBeenCalled();
+    pageCommitted();
+    expect(second).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not cancel a page that is on its way, or stop its animation', async () => {
+    runPageTransition('push', () => window.history.replaceState({ idx: 6 }, ''));
+    transitions[0].run();
+    land(6);
+    expect(await settled(transitions[0].updateDone)).toBe(false);
+    pageCommitted();
+    land(6);
+    expect(transitions[0].skipTransition).not.toHaveBeenCalled();
   });
 });
 

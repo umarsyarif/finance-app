@@ -226,6 +226,28 @@ describe.each([['without page transitions', undefined], ['with page transitions'
     window.removeEventListener('popstate', onPop);
   });
 
+  it('also when the browser merges the two into one', async () => {
+    window.history.replaceState(null, '', '/transactions');
+    render(<BrowserRouter>{app}</BrowserRouter>);
+    await act(async () => nav.go('/'));
+    await act(async () => nav.go('/notifications'));
+    const pops: string[] = [];
+    const onPop = () => pops.push(window.location.pathname);
+    window.addEventListener('popstate', onPop);
+    const back = window.history.go.bind(window.history);
+    const go = vi.spyOn(window.history, 'go').mockImplementationOnce(() => back(-2)); // jsdom itself would drop one
+    await act(async () => {
+      nav.go('/?add=new');
+      await vi.waitFor(() => expect(pops).toEqual(['/transactions']));
+    });
+    go.mockRestore();
+    expect(window.location.pathname).toBe('/transactions');
+    expect(screen.queryByText('add sheet')).toBeNull();
+    await act(async () => { window.history.forward(); await vi.waitFor(() => expect(pops).toHaveLength(2)); });
+    expect(path()).toBe('/');
+    window.removeEventListener('popstate', onPop);
+  });
+
   it('a tap on the current tab does not undo a page that is still opening', () => {
     renderAt('/');
     act(() => { nav.go('/notifications'); nav.go('/'); });

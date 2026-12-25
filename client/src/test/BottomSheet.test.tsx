@@ -1,0 +1,397 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
+import { BrowserRouter, useLocation } from 'react-router-dom';
+import { BottomSheet } from '@/components/bottom-sheet';
+import { useAppNavigate } from '@/hooks/use-app-navigate';
+
+// jsdom has no layout; every sheet here is 600px tall
+const HEIGHT = 600;
+let reduced: boolean;
+let nav: ReturnType<typeof useAppNavigate>;
+const setOpen: Record<string, (open: boolean) => void> = {};
+const onOpenChange = vi.fn();
+const pops = vi.fn();
+
+function Sheet({ name, start }: { name: string; start: boolean }) {
+  const [open, set] = useState(start);
+  const [typed, setTyped] = useState('');
+  setOpen[name] = set;
+  return (
+    <>
+      <button onClick={() => set(true)}>{`open ${name}`}</button>
+      <BottomSheet open={open} onOpenChange={(o) => { onOpenChange(o); set(o); }} title={open ? `${name} title` : ''}>
+        {open && <><p>{`${name} content`}</p><input aria-label={`${name} field`} defaultValue="" onChange={(e) => setTyped(e.target.value)} />{typed}</>}
+      </BottomSheet>
+    </>
+  );
+}
+const Probe = () => { nav = useAppNavigate(); const l = useLocation(); return <p data-testid="path">{l.pathname}</p>; };
+const show = (open: string[] = ['one'], names = open) =>
+  render(<BrowserRouter><Probe />{names.map((n) => <Sheet key={n} name={n} start={open.includes(n)} />)}</BrowserRouter>);
+
+const dialog = (name = 'one') => screen.queryAllByRole('dialog', { hidden: true }).find((d) => d.querySelector('h2')!.textContent === `${name} title`) ?? null;
+const y = (name = 'one') => Number(/translate3d\(0(?:px)?, ([-\d.e]+)px/.exec(dialog(name)!.style.transform)![1]);
+const settledOpen = (name = 'one') => waitFor(() => expect(y(name)).toBe(0));
+// Double taps are ignored for the first 300ms, so outside taps wait
+const calm = () => act(() => new Promise((r) => setTimeout(r, 320)));
+const gone = (name = 'one') => waitFor(() => expect(dialog(name)).toBeNull());
+const sheetId = () => window.history.state?.sheet;
+const browserBack = () => act(async () => {
+  const before = pops.mock.calls.length;
+  window.history.back();
+  await vi.waitFor(() => expect(pops.mock.calls.length).toBeGreaterThan(before));
+});
+
+beforeEach(async () => {
+  reduced = false;
+  vi.clearAllMocks();
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(HEIGHT);
+  window.matchMedia = vi.fn(() => ({ get matches() { return reduced; } })) as unknown as typeof window.matchMedia;
+  // Each test starts on its own page, one step above another
+  window.history.pushState(null, '', '/below');
+  window.history.pushState(null, '', '/page');
+  window.addEventListener('popstate', pops);
+});
+afterEach(async () => {
+  cleanup(); // a sheet still open leaves the history now, not in the middle of the next test
+  await waitFor(() => expect(sheetId()).toBeUndefined());
+  await new Promise((r) => setTimeout(r, 10));
+  window.removeEventListener('popstate', pops);
+  vi.restoreAllMocks();
+});
+
+describe('closing', () => {
+  it.each([
+    ['X', () => fireEvent.click(screen.getByRole('button', { name: 'Close' }))],
+    ['Escape', () => fireEvent.keyDown(document.activeElement!, { key: 'Escape' })],
+    ['an outside tap', () => fireEvent.pointerDown(document.querySelector('[data-sheet-backdrop]')!)],
+  ])('%s calls onOpenChange(false) once', async (_, close) => {
+    show();
+    await settledOpen();
+    await calm();
+    close();
+    close(); // while it moves
+    expect(onOpenChange).not.toHaveBeenCalled(); // only at the end, so that it can be caught on its way
+    await gone();
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('keeps its title and content while it animates closed', async () => {
+    show();
+    await settledOpen();
+    act(() => setOpen.one(false));
+    await waitFor(() => expect(y()).toBeGreaterThan(0));
+    expect(dialog()).toHaveTextContent('one content');
+    await gone();
+    expect(onOpenChange).not.toHaveBeenCalled(); // the parent closed it itself
+  });
+
+  it('what a closing sheet holds cannot be pressed: a second tap on Save must not save twice', async () => {
+    show();
+    await settledOpen();
+    act(() => setOpen.one(false));
+    expect(screen.getByLabelText('one field').closest('[inert]')).not.toBeNull();
+    await gone();
+  });
+
+  it('an outside tap does nothing while the sheet is still opening', async () => {
+    show();
+    await act(() => new Promise((r) => setTimeout(r, 30)));
+    fireEvent.pointerDown(document.querySelector('[data-sheet-backdrop]')!);
+    await settledOpen();
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('with reduced motion it opens and closes at once, and still ignores the rest of a double tap', async () => {
+    reduced = true;
+    show();
+    expect(y()).toBe(0);
+    await act(() => new Promise((r) => setTimeout(r, 30)));
+    fireEvent.pointerDown(document.querySelector('[data-sheet-backdrop]')!);
+    expect(dialog()).not.toBeNull();
+    await calm();
+    fireEvent.pointerDown(document.querySelector('[data-sheet-backdrop]')!);
+    expect(dialog()).toBeNull();
+    await waitFor(() => expect(sheetId()).toBeUndefined());
+  });
+
+  it('gives up focus as it starts and returns it to the opener at the end', async () => {
+    show([], ['one']);
+    screen.getByText('open one').focus();
+    fireEvent.click(screen.getByText('open one'));
+    await settledOpen();
+    await waitFor(() => expect(screen.getByLabelText('one field')).toHaveFocus());
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(document.body).toHaveFocus();
+    await gone();
+    await waitFor(() => expect(screen.getByText('open one')).toHaveFocus());
+  });
+
+  it('reopened by the parent on its way down it comes back with fresh content', async () => {
+    show();
+    await settledOpen();
+    fireEvent.change(screen.getByLabelText('one field'), { target: { value: 'old' } });
+    act(() => setOpen.one(false));
+    await waitFor(() => expect(y()).toBeGreaterThan(0));
+    act(() => setOpen.one(true));
+    await settledOpen();
+    expect(screen.getByLabelText('one field')).toHaveValue('');
+    expect(screen.getByLabelText('one field').closest('[inert]')).toBeNull();
+    expect(sheetId()).toBeDefined();
+  });
+});
+
+describe('history', () => {
+  beforeEach(() => { reduced = true; }); // no waiting for animations
+
+  it('browser Back closes the sheet at once and stays on the page', async () => {
+    show();
+    await settledOpen();
+    expect(sheetId()).toBeDefined();
+    await browserBack();
+    expect(dialog()).toBeNull();
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(window.location.pathname).toBe('/page');
+    expect(sheetId()).toBeUndefined();
+    await browserBack();
+    expect(window.location.pathname).toBe('/below');
+  });
+
+  it('closing with X removes its history entry', async () => {
+    reduced = false;
+    show();
+    await settledOpen();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(sheetId()).toBeDefined(); // kept to the end: it may still be caught
+    await gone();
+    await waitFor(() => expect(sheetId()).toBeUndefined());
+    expect(window.location.pathname).toBe('/page');
+    await browserBack();
+    expect(window.location.pathname).toBe('/below');
+  });
+
+  it('Back closes only the top of two open sheets', async () => {
+    show(['one'], ['one', 'two']);
+    await settledOpen();
+    act(() => setOpen.two(true));
+    await settledOpen('two');
+    await browserBack();
+    expect(dialog('two')).toBeNull();
+    expect(dialog('one')).not.toBeNull();
+    await browserBack();
+    expect(dialog('one')).toBeNull();
+    expect(window.location.pathname).toBe('/page');
+  });
+
+  it('a sheet closed underneath another leaves no dead Back', async () => {
+    show(['one'], ['one', 'two']);
+    await settledOpen();
+    act(() => setOpen.two(true));
+    await settledOpen('two');
+    act(() => setOpen.one(false));
+    await gone('one');
+    expect(dialog('two')).not.toBeNull();
+    act(() => setOpen.two(false));
+    await gone('two');
+    await waitFor(() => expect(sheetId()).toBeUndefined());
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    await browserBack();
+    expect(window.location.pathname).toBe('/below');
+  });
+
+  it('going forward onto a closed sheet returns by itself', async () => {
+    show();
+    await settledOpen();
+    await browserBack();
+    window.history.forward();
+    await waitFor(() => expect(pops).toHaveBeenCalledTimes(3)); // back, forward, and back again
+    expect(sheetId()).toBeUndefined();
+    expect(dialog()).toBeNull();
+  });
+
+  it('removed together with its page, it takes its entry along', async () => {
+    const { unmount } = show();
+    await settledOpen();
+    unmount(); // signed out, or the app lock
+    await waitFor(() => expect(sheetId()).toBeUndefined());
+    expect(window.location.pathname).toBe('/page');
+  });
+
+  it('a sheet opened while another one is stepping back gets its own entry', async () => {
+    show(['one'], ['one', 'two']);
+    const first = sheetId();
+    act(() => { setOpen.one(false); setOpen.two(true); });
+    await waitFor(() => expect(sheetId()).not.toBe(first));
+    await waitFor(() => expect(sheetId()).toBeDefined());
+    expect(dialog('two')).not.toBeNull();
+    await browserBack();
+    expect(dialog('two')).toBeNull();
+    expect(window.location.pathname).toBe('/page');
+  });
+
+  it.each([['go', () => nav.go('/profile'), '/profile', '/page'], ['back', () => nav.back(), '/', '/below']])(
+    'saved, then %s: the navigation waits for the sheet to leave the history', async (_, navigate, path, below) => {
+      show();
+      await settledOpen();
+      act(() => { setOpen.one(false); navigate(); });
+      await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent(new RegExp(`^${path}$`)));
+      expect(window.location.pathname).toBe(path);
+      expect(sheetId()).toBeUndefined();
+      expect(dialog()).toBeNull();
+      await browserBack();
+      expect(window.location.pathname).toBe(below);
+    });
+});
+
+it('a reload with a sheet open drops its history entry', async () => {
+  window.history.pushState({ sheet: 'from before' }, '');
+  vi.resetModules();
+  await import('@/lib/sheet-history');
+  await waitFor(() => expect(pops).toHaveBeenCalledTimes(1));
+  expect(sheetId()).toBeUndefined();
+  expect(window.location.pathname).toBe('/page');
+});
+
+describe('touch', () => {
+  let now: number;
+  beforeEach(() => { now = 1000; });
+  // One finger on `target`; each move is [x, y, ms later]
+  const finger = (type: string, target: Element, x: number, clientY: number, ms = 0) => {
+    now += ms;
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    const t = { identifier: 1, clientX: x, clientY, target };
+    Object.defineProperties(event, {
+      timeStamp: { value: now },
+      touches: { value: type === 'touchend' || type === 'touchcancel' ? [] : [t] },
+      changedTouches: { value: [t] },
+    });
+    act(() => { target.dispatchEvent(event); });
+  };
+  const drag = (target: Element, moves: [number, number, number][]) => {
+    finger('touchstart', target, 100, 100);
+    for (const [x, dy, ms] of moves) finger('touchmove', target, x, 100 + dy, ms);
+  };
+  const end = (target: Element, dy: number, ms = 200, type = 'touchend') => finger(type, target, 100, 100 + dy, ms);
+  const header = () => screen.getByRole('heading', { name: 'one title', hidden: true });
+  const content = () => screen.getByText('one content');
+  const scroller = () => content().closest<HTMLElement>('[data-sheet-body]')!;
+  const backdrop = () => document.querySelector<HTMLElement>('[data-sheet-backdrop]')!;
+
+  it('the sheet follows the finger from the header, and the backdrop fades with it', async () => {
+    show();
+    await settledOpen();
+    drag(header(), [[100, 4, 16]]);
+    expect(y()).toBe(0); // the first 6px decide what the touch is
+    finger('touchmove', header(), 100, 256, 16);
+    expect(y()).toBe(150);
+    expect(Number(backdrop().style.opacity)).toBeCloseTo(0.75);
+    end(header(), 156);
+    await settledOpen();
+    expect(dialog()).not.toBeNull();
+  });
+
+  it('held past half and released it closes; a fast flick closes too', async () => {
+    show();
+    for (const [dy, hold] of [[400, 200], [80, 0]]) {
+      await settledOpen();
+      drag(header(), [[100, dy / 2, 20], [100, dy, 20]]);
+      end(header(), dy, hold);
+      await gone();
+      await waitFor(() => expect(sheetId()).toBeUndefined());
+      act(() => setOpen.one(true));
+    }
+    await settledOpen();
+    expect(onOpenChange).toHaveBeenCalledTimes(2);
+  });
+
+  it('pulling above the top resists', async () => {
+    show();
+    await settledOpen();
+    drag(header(), [[100, -106, 50]]);
+    expect(y()).toBeLessThan(-20);
+    expect(y()).toBeGreaterThan(-60);
+    end(header(), -106);
+    await settledOpen();
+  });
+
+  it('content at its top drags the sheet down; scrolled, sideways or upwards it is left to the browser', async () => {
+    show();
+    await settledOpen();
+    drag(content(), [[100, 60, 50]]);
+    expect(y()).toBe(54);
+    end(content(), 60);
+    await settledOpen();
+    for (const [x, dy, scrolled] of [[100, 60, 200], [180, 60, 0], [100, -60, 0]]) {
+      scroller().scrollTop = scrolled;
+      drag(content(), [[x, dy, 50], [x, dy * 3, 50]]);
+      expect(y()).toBe(0);
+      end(content(), dy * 3);
+    }
+  });
+
+  it('a closing sheet can be caught anywhere and pulled back up; a tap lets it go on', async () => {
+    show();
+    await settledOpen();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(y()).toBeGreaterThan(50));
+    finger('touchstart', scroller(), 100, 300);
+    const caught = y();
+    await act(() => new Promise((r) => setTimeout(r, 60)));
+    expect(y()).toBe(caught);
+    finger('touchmove', scroller(), 100, 200, 30);
+    expect(y()).toBeLessThan(caught);
+    finger('touchend', scroller(), 100, 0, 10);
+    await settledOpen();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(y()).toBeGreaterThan(50));
+    finger('touchstart', scroller(), 100, 300);
+    finger('touchend', scroller(), 100, 300, 50);
+    await gone();
+  });
+
+  it('a sheet its parent has closed cannot be caught', async () => {
+    show();
+    await settledOpen();
+    act(() => setOpen.one(false));
+    await waitFor(() => expect(y()).toBeGreaterThan(50));
+    drag(header(), [[100, -100, 20]]);
+    end(header(), -100);
+    await gone();
+  });
+
+  it('touchcancel settles open, however far the sheet was', async () => {
+    show();
+    await settledOpen();
+    drag(header(), [[100, 500, 50]]);
+    end(header(), 500, 0, 'touchcancel');
+    await settledOpen();
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('ends the drag also when what was touched is gone by then', async () => {
+    show();
+    await settledOpen();
+    const skeleton = document.createElement('p');
+    scroller().append(skeleton);
+    drag(skeleton, [[100, 100, 50]]);
+    skeleton.remove(); // the form took its place
+    end(skeleton, 100);
+    await settledOpen();
+  });
+
+  it('with reduced motion it follows the finger and jumps to its end', async () => {
+    reduced = true;
+    show();
+    drag(header(), [[100, 106, 50]]);
+    expect(y()).toBe(100);
+    end(header(), 106);
+    expect(y()).toBe(0);
+    drag(header(), [[100, 406, 50]]);
+    end(header(), 406);
+    expect(dialog()).toBeNull();
+    await waitFor(() => expect(sheetId()).toBeUndefined());
+  });
+});

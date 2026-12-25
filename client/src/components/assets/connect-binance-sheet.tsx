@@ -4,11 +4,19 @@ import axios from '@/lib/axios';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { FormSheet } from '@/components/assets/form-sheet';
+import { BottomSheet } from '@/components/bottom-sheet';
 
 const field = 'h-[52px] rounded-[20px] bg-card px-[18px]';
 
 export function ConnectBinanceSheet({ open, onOpenChange, onConnected }: { open: boolean; onOpenChange: (open: boolean) => void; onConnected: () => void }) {
+  return (
+    <BottomSheet open={open} onOpenChange={onOpenChange} title="Connect Binance">
+      <ConnectBinanceForm onConnected={onConnected} />
+    </BottomSheet>
+  );
+}
+
+function ConnectBinanceForm({ onConnected }: { onConnected: () => void }) {
   const [apiKey, setApiKey] = useState('');
   const [apiSecret, setApiSecret] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +40,7 @@ export function ConnectBinanceSheet({ open, onOpenChange, onConnected }: { open:
   };
 
   return (
-    <FormSheet open={open} onOpenChange={onOpenChange} title="Connect Binance">
+    <>
       <ol className="mb-5 list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground">
         <li>Binance → Account → API Management → Create API (system generated).</li>
         <li>Keep <strong>only “Enable Reading”</strong> checked.</li>
@@ -51,6 +59,6 @@ export function ConnectBinanceSheet({ open, onOpenChange, onConnected }: { open:
         {error && <p role="alert" className="text-sm text-expense">{error}</p>}
         <Button type="submit" disabled={pending} className="h-[52px] w-full rounded-full text-[15px]">{pending ? 'Connecting…' : 'Connect'}</Button>
       </form>
-    </FormSheet>
+    </>
   );
 }

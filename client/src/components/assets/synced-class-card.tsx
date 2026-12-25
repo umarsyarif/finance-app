@@ -89,8 +89,8 @@ export function SyncedClassCard({ assetClass, holdings, status, currency, onChan
         </ul>
       )}
 
-      <ConnectBinanceSheet key={String(connectOpen)} open={connectOpen} onOpenChange={setConnectOpen} onConnected={() => { setConnectOpen(false); onChanged(); }} />
-      <CostSheet key={costFor?.symbol ?? ''} assetClass={assetClass} symbol={costFor?.symbol ?? null} hasCost={costFor?.cost != null} onClose={() => setCostFor(null)} onSaved={() => { setCostFor(null); onChanged(); }} />
+      <ConnectBinanceSheet open={connectOpen} onOpenChange={setConnectOpen} onConnected={() => { setConnectOpen(false); onChanged(); }} />
+      <CostSheet assetClass={assetClass} symbol={costFor?.symbol ?? null} hasCost={costFor?.cost != null} onClose={() => setCostFor(null)} onSaved={() => { setCostFor(null); onChanged(); }} />
       <ConfirmationModal isOpen={confirmOff} onClose={() => setConfirmOff(false)} onConfirm={disconnect} title="Disconnect Binance" description="Your coins are removed from Assets and the stored key is deleted." confirmText="Disconnect" />
     </section>
   );

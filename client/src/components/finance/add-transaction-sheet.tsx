@@ -1,4 +1,4 @@
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../ui/sheet';
+import { BottomSheet } from '../bottom-sheet';
 import type { TransactionDraft } from '../../hooks/use-transaction-form';
 import { TransactionForm } from './transaction-form';
 
@@ -18,14 +18,8 @@ export function AddTransactionSheet({ open, onOpenChange, onTransactionChange, d
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="mx-auto max-h-[92vh] max-w-[480px] overflow-y-auto rounded-t-[28px] px-6 pb-8">
-        <SheetHeader className="px-0">
-          <SheetTitle className="text-[19px] font-bold">Add transaction</SheetTitle>
-          <SheetDescription className="sr-only">Record an expense or income.</SheetDescription>
-        </SheetHeader>
-        {open && <TransactionForm onSuccess={handleSuccess} defaultWalletId={defaultWalletId} initialDraft={initialDraft} />}
-      </SheetContent>
-    </Sheet>
+    <BottomSheet open={open} onOpenChange={onOpenChange} title="Add transaction" description="Record an expense or income.">
+      <TransactionForm onSuccess={handleSuccess} defaultWalletId={defaultWalletId} initialDraft={initialDraft} />
+    </BottomSheet>
   );
 }

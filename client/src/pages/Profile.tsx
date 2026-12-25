@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { BottomSheet } from '@/components/bottom-sheet';
 import { useAuth } from '@/contexts/auth.context';
 import { useTheme } from '@/contexts/theme.context';
 import { useAppShell } from '@/components/app-layout';
@@ -198,36 +198,30 @@ export default function Profile() {
         </p>
       </div>
 
-      <Sheet open={sheet !== null} onOpenChange={(open) => !open && setSheet(null)}>
-        <SheetContent side="bottom" className="mx-auto max-h-[92vh] max-w-[480px] overflow-y-auto rounded-t-[28px] px-6 pb-8">
-          <SheetHeader className="px-0">
-            <SheetTitle className="text-[19px] font-bold">{sheet && titles[sheet]}</SheetTitle>
-            <SheetDescription className="sr-only">{sheet && titles[sheet]}</SheetDescription>
-          </SheetHeader>
-          {sheet === 'profile' && (
-            <form onSubmit={saveProfile} className="space-y-5">
-              <div className="space-y-2"><Label htmlFor="name">Full Name</Label>
-                <Input id="name" value={profileData.name} onChange={(e) => setProfileData((p) => ({ ...p, name: e.target.value }))} className={field} /></div>
-              <div className="space-y-2"><Label htmlFor="email">Email Address</Label>
-                <Input id="email" type="email" value={profileData.email} onChange={(e) => setProfileData((p) => ({ ...p, email: e.target.value }))} className={field} /></div>
-              <Button type="submit" disabled={saving} className="h-[52px] w-full rounded-full text-[15px]">{saving ? 'Saving…' : 'Save'}</Button>
-            </form>
-          )}
-          {sheet === 'password' && (
-            <form onSubmit={changePassword} className="space-y-5">
-              {([['current-password', 'currentPassword', 'Current Password', 'current-password'],
-                ['new-password', 'newPassword', 'New Password', 'new-password'],
-                ['confirm-password', 'newPasswordConfirm', 'Confirm New Password', 'new-password']] as const).map(([id, name, label, auto]) => (
-                <div key={id} className="space-y-2"><Label htmlFor={id}>{label}</Label>
-                  <Input id={id} name={name} type="password" autoComplete={auto} required minLength={name === 'newPassword' ? 8 : undefined}
-                    value={passwordData[name]} onChange={(e) => setPasswordData((p) => ({ ...p, [name]: e.target.value }))} className={field} /></div>
-              ))}
-              <Button type="submit" disabled={saving} className="h-[52px] w-full rounded-full text-[15px]">{saving ? 'Changing…' : 'Change Password'}</Button>
-            </form>
-          )}
-          {sheet === 'token' && <ApiTokenSettings />}
-        </SheetContent>
-      </Sheet>
+      <BottomSheet open={sheet !== null} onOpenChange={(open) => !open && setSheet(null)} title={sheet ? titles[sheet] : ''}>
+        {sheet === 'profile' && (
+          <form onSubmit={saveProfile} className="space-y-5">
+            <div className="space-y-2"><Label htmlFor="name">Full Name</Label>
+              <Input id="name" value={profileData.name} onChange={(e) => setProfileData((p) => ({ ...p, name: e.target.value }))} className={field} /></div>
+            <div className="space-y-2"><Label htmlFor="email">Email Address</Label>
+              <Input id="email" type="email" value={profileData.email} onChange={(e) => setProfileData((p) => ({ ...p, email: e.target.value }))} className={field} /></div>
+            <Button type="submit" disabled={saving} className="h-[52px] w-full rounded-full text-[15px]">{saving ? 'Saving…' : 'Save'}</Button>
+          </form>
+        )}
+        {sheet === 'password' && (
+          <form onSubmit={changePassword} className="space-y-5">
+            {([['current-password', 'currentPassword', 'Current Password', 'current-password'],
+              ['new-password', 'newPassword', 'New Password', 'new-password'],
+              ['confirm-password', 'newPasswordConfirm', 'Confirm New Password', 'new-password']] as const).map(([id, name, label, auto]) => (
+              <div key={id} className="space-y-2"><Label htmlFor={id}>{label}</Label>
+                <Input id={id} name={name} type="password" autoComplete={auto} required minLength={name === 'newPassword' ? 8 : undefined}
+                  value={passwordData[name]} onChange={(e) => setPasswordData((p) => ({ ...p, [name]: e.target.value }))} className={field} /></div>
+            ))}
+            <Button type="submit" disabled={saving} className="h-[52px] w-full rounded-full text-[15px]">{saving ? 'Changing…' : 'Change Password'}</Button>
+          </form>
+        )}
+        {sheet === 'token' && <ApiTokenSettings />}
+      </BottomSheet>
     </>
   );
 }

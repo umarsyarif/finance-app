@@ -236,7 +236,7 @@ for (const [how, prepare] of both) test(`NV11 a notification that opens Home ret
   await tabScroller(page).evaluate((el) => { el.dataset.same = 'yes'; });
   await page.getByRole('link', { name: 'Notifications, 1 unread' }).click();
   // Double tapped: the second tap must not close the sheet it opens
-  await expect(page.locator('html[data-tap-guard]')).toHaveCount(0);
+  await expect(page.locator('html[data-nav], html[data-tap-guard]')).toHaveCount(0); // Chrome ignores taps while a page slides
   await doubleTap(page, pushedPage(page).getByText('Nothing logged today'));
   const sheet = page.getByRole('dialog', { name: 'Add transaction' });
   await expect(sheet).toBeVisible();

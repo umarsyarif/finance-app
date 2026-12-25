@@ -1,0 +1,308 @@
+// Scenarios SH1–SH17 (see SCENARIOS.md)
+import { type Locator, type Page } from '@playwright/test';
+import { test, expect, api, signUp, seedWallet, seedCategory, seedTx, thisMonth, openAddSheet, fillTransaction, saveButton, touchDrag } from './helpers';
+
+const addSheet = (page: Page) => page.getByRole('dialog', { name: 'Add transaction' });
+const body = (sheet: Locator) => sheet.locator('[data-sheet-body]');
+const box = async (l: Locator) => (await l.boundingBox())!;
+const sheetEntry = (page: Page) => page.evaluate(() => window.history.state?.sheet as string | undefined);
+// Its distance from fully open, in px
+const offset = (sheet: Locator) => sheet.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42);
+const settledOpen = (sheet: Locator) => expect.poll(() => offset(sheet)).toBe(0);
+// The lowest offset seen during `run`, frame by frame
+async function lowest(sheet: Locator, run: () => Promise<void>) {
+  await sheet.evaluate((el) => {
+    const w = window as unknown as { low: number };
+    w.low = 0;
+    const look = () => { w.low = Math.max(w.low, new DOMMatrix(getComputedStyle(el).transform).m42); if (el.isConnected) requestAnimationFrame(look); };
+    look();
+  });
+  await run();
+  return sheet.page().evaluate(() => (window as unknown as { low: number }).low);
+}
+
+async function openOnHome(page: Page, tag: string) {
+  await signUp(page, tag);
+  await seedWallet(page, 'KRW', 1000, 'Cash');
+  await seedCategory(page, 'EXPENSE', 'Food');
+  await page.goto('/transactions');
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  const sheet = await openAddSheet(page);
+  await expect(sheet.getByLabel('Amount')).toBeVisible();
+  await settledOpen(sheet);
+  return sheet;
+}
+async function dragHeader(sheet: Locator, part: number, options: { ms?: number; hold?: number } = { hold: 200 }) {
+  const { y, height } = await box(sheet);
+  await touchDrag(sheet.page(), { x: 120, y: y + 30 }, { x: 120, y: y + 30 + height * part }, options);
+}
+
+const basics: Record<string, (page: Page) => Promise<void>> = {
+  'SH1 dragging the header down 70% closes the sheet': async (page) => {
+    const sheet = await openOnHome(page, 'sh1');
+    await dragHeader(sheet, 0.7);
+    await expect(sheet).toHaveCount(0);
+    await expect.poll(() => sheetEntry(page)).toBeUndefined();
+    await expect(page.getByRole('button', { name: 'Add transaction' })).toBeFocused();
+  },
+  'SH2 dragged 20%, held and released, it settles open': async (page) => {
+    const sheet = await openOnHome(page, 'sh2');
+    const { height } = await box(sheet);
+    const low = await lowest(sheet, () => dragHeader(sheet, 0.2));
+    expect(low).toBeGreaterThan(height * 0.2 - 12);
+    expect(low).toBeLessThan(height * 0.2 + 1);
+    await settledOpen(sheet);
+    await expect(sheet).toBeVisible();
+  },
+};
+for (const [name, run] of Object.entries(basics)) {
+  test(name, ({ page }) => run(page));
+  test.describe('SH7 reduced motion', () => {
+    test.use({ contextOptions: { reducedMotion: 'reduce' } });
+    test(name, ({ page }) => run(page));
+  });
+}
+
+test('SH3 a quick 80px flick closes the sheet', async ({ page }) => {
+  const sheet = await openOnHome(page, 'sh3');
+  const { y, height } = await box(sheet);
+  expect(height).toBeGreaterThan(400);
+  await touchDrag(page, { x: 120, y: y + 30 }, { x: 120, y: y + 110 }, { ms: 30 });
+  await expect(sheet).toHaveCount(0);
+});
+
+test('SH4 scrolled content scrolls; at its top it drags the sheet; sideways it moves the category row', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 560 }); // the form is taller. Chrome does not scroll by touch in the lowest 90px of it
+  const sheet = await openOnHome(page, 'sh4');
+  for (let i = 0; i < 8; i++) await seedCategory(page, 'EXPENSE', `Category ${i}`);
+  await page.reload();
+  await openAddSheet(page);
+  await expect(sheet.getByRole('button', { name: 'Category 7' })).toBeAttached();
+  await settledOpen(sheet);
+  const scroller = body(sheet);
+  await scroller.evaluate((el) => el.scrollTo(0, 150));
+  const { x, y, height } = await box(scroller);
+  const at = { x: x + 100, y: y + height / 2 };
+  let low = await lowest(sheet, () => touchDrag(page, at, { x: at.x, y: at.y + 100 }, { hold: 100 }));
+  expect(low).toBe(0);
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBeLessThan(100);
+  // Up from the top: also a scroll
+  await scroller.evaluate((el) => el.scrollTo(0, 0));
+  low = await lowest(sheet, () => touchDrag(page, at, { x: at.x, y: at.y - 100 }, { hold: 100 }));
+  expect(low).toBe(0);
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(50);
+
+  await scroller.evaluate((el) => el.scrollTo(0, 0));
+  low = await lowest(sheet, () => touchDrag(page, at, { x: at.x, y: at.y + 60 }, { hold: 200 }));
+  expect(low).toBeGreaterThan(40);
+  await settledOpen(sheet);
+
+  const chips = sheet.getByRole('group', { name: 'Category' });
+  const row = await box(chips);
+  low = await lowest(sheet, () => touchDrag(page, { x: 300, y: row.y + 20 }, { x: 120, y: row.y + 30 }, { hold: 100 }));
+  expect(low).toBe(0);
+  expect(await chips.evaluate((el) => el.scrollLeft)).toBeGreaterThan(80);
+});
+
+test('SH5 Back closes the sheet and stays on the page; the next Back leaves it', async ({ page }) => {
+  const sheet = await openOnHome(page, 'sh5');
+  expect(await sheetEntry(page)).toBeDefined();
+  await page.locator('#root').evaluate((el) => { el.dataset.same = 'yes'; });
+  await page.goBack();
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await expect(page.locator('#root')).toHaveAttribute('data-same', 'yes');
+  // Forward has nothing to show, and returns by itself
+  await page.goForward();
+  await expect.poll(() => sheetEntry(page)).toBeUndefined();
+  await expect(sheet).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/transactions$/);
+});
+
+test('SH6 after a reload with a sheet open, one Back leaves the page', async ({ page }) => {
+  const sheet = await openOnHome(page, 'sh6');
+  await page.reload();
+  await expect(page.getByLabel('Cash', { exact: true })).toBeVisible();
+  await expect(sheet).toHaveCount(0);
+  await expect.poll(() => sheetEntry(page)).toBeUndefined();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/transactions$/);
+});
+
+test('SH10 X, Escape and a tap outside close it, each leaving no dead Back', async ({ page }) => {
+  const sheet = await openOnHome(page, 'sh10');
+  const ways = [
+    () => sheet.getByRole('button', { name: 'Close' }).click(),
+    () => page.keyboard.press('Escape'),
+    () => page.touchscreen.tap(200, 20),
+    () => page.mouse.click(200, 20),
+  ];
+  for (const close of ways) {
+    await close();
+    await expect(sheet).toHaveCount(0);
+    await expect.poll(() => sheetEntry(page)).toBeUndefined();
+    await openAddSheet(page);
+    await settledOpen(sheet);
+  }
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  await expect.poll(() => sheetEntry(page)).toBeUndefined();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/transactions$/);
+});
+
+test('SH11 a list or calendar open in the sheet is not outside it, and Escape closes only that', async ({ page }) => {
+  const sheet = await openOnHome(page, 'sh11');
+  await sheet.getByRole('combobox', { name: 'Wallet' }).click();
+  await expect(page.getByRole('listbox')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole('combobox', { name: 'Wallet' }).tap();
+  await page.getByRole('option', { name: 'Cash' }).tap();
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  await sheet.getByRole('combobox', { name: 'Wallet' }).tap();
+  await expect(page.getByRole('listbox')).toBeVisible();
+  await page.touchscreen.tap(200, 20); // outside both
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+
+  await sheet.locator('button[aria-haspopup="dialog"]').tap(); // the date
+  await expect(page.getByRole('grid')).toBeVisible();
+  const day = page.getByRole('grid').getByRole('button').filter({ hasText: /^15$/ });
+  await day.tap();
+  await expect(page.getByRole('grid')).toBeVisible();
+  // Dragging the calendar is not dragging the sheet
+  const at = await box(day);
+  const low = await lowest(sheet, () => touchDrag(page, { x: at.x + 10, y: at.y + 10 }, { x: at.x + 10, y: at.y + 90 }, { hold: 100 }));
+  expect(low).toBe(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('grid')).toHaveCount(0);
+  await page.waitForTimeout(600); // long enough for a wrongly closed sheet to go
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('button[aria-haspopup="dialog"]')).toContainText('15');
+});
+
+test('SH12 a second tap on Save while the sheet leaves does not save twice', async ({ page }) => {
+  const sheet = await openOnHome(page, 'sh12');
+  const posts: string[] = [];
+  page.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/api/transactions')) posts.push(r.url()); });
+  await fillTransaction(sheet, { amount: '500', description: 'Coffee', category: 'Food' });
+  const { x, y, width, height } = await box(saveButton(sheet));
+  const saved = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/api/transactions'));
+  await page.touchscreen.tap(x + width / 2, y + height / 2);
+  await saved;
+  await expect.poll(() => offset(sheet).catch(() => 1)).toBeGreaterThan(0);
+  await page.touchscreen.tap(x + width / 2, y + height / 2);
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator('#root').getByText('Coffee')).toBeVisible();
+  expect(posts).toHaveLength(1);
+});
+
+test('SH13 a deep link that opens the sheet does not come back with Back', async ({ page }) => {
+  await signUp(page, 'sh13');
+  await seedWallet(page, 'KRW', 1000, 'Cash');
+  await page.goto('/profile');
+  await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();
+  await page.goto('/?add=new');
+  const sheet = addSheet(page);
+  await expect(sheet).toBeVisible();
+  await settledOpen(sheet);
+  expect(await sheetEntry(page)).toBeDefined();
+  await expect(page).toHaveURL((url) => url.pathname === '/' && url.search === '');
+  await page.goBack();
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL((url) => url.pathname === '/' && url.search === '');
+  await page.waitForTimeout(300);
+  await expect(sheet).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/profile$/);
+});
+
+test('SH14 a desktop double-click on a notification that opens the sheet leaves it open', async ({ page }) => {
+  await signUp(page, 'sh14');
+  await seedWallet(page, 'KRW', 1000, 'Cash');
+  const notifications = [{ id: 'n1', kind: 'NUDGE', title: 'Nothing logged today', body: 'Add what you spent', url: '/?add=new', readAt: null, createdAt: new Date().toISOString() }];
+  await page.route((url) => url.pathname === '/api/notifications', (route) =>
+    route.fulfill({ json: { status: 'success', data: { notifications, nextCursor: null, unreadCount: 1 } } }));
+  await page.route((url) => url.pathname === '/api/notifications/read', (route) => route.fulfill({ json: { status: 'success', data: { unreadCount: 0 } } }));
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Notifications, 1 unread' }).click();
+  const item = page.getByText('Nothing logged today');
+  await expect(item).toBeVisible();
+  await expect(page.locator('html[data-nav], html[data-tap-guard]')).toHaveCount(0); // Chrome ignores taps while a page slides
+  const at = await box(item);
+  await page.mouse.click(at.x + 20, at.y + 5);
+  await expect.poll(() => page.evaluate(() => !!document.querySelector('[role=dialog]')), { intervals: [10] }).toBe(true);
+  await page.mouse.click(at.x + 20, 20); // the dimmed page above the sheet
+  await settledOpen(addSheet(page));
+  await page.waitForTimeout(600);
+  await expect(addSheet(page)).toBeVisible();
+});
+
+test('SH15 signing out with a sheet open leaves the login page and no dead Back', async ({ page }) => {
+  await signUp(page, 'sh15');
+  await page.goto('/profile');
+  let answer!: () => void;
+  const held = new Promise<void>((r) => { answer = r; });
+  await page.route('**/api/auth/logout', async (route) => { await held; await route.continue(); });
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: /Change password/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Change password' });
+  await settledOpen(sheet);
+  answer();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /sign in/i })).toBeVisible();
+  await expect.poll(() => sheetEntry(page)).toBeUndefined();
+  await page.waitForTimeout(600);
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.locator('body')).not.toHaveCSS('pointer-events', 'none');
+  // Nothing of the sheet is left between the login page and what was before the app
+  await page.goBack();
+  await expect(page).toHaveURL('about:blank');
+});
+
+test('SH16 Back with "Delete bill?" over its sheet closes both and deletes nothing', async ({ page }) => {
+  await signUp(page, 'sh16');
+  await api(page, 'post', '/api/bills', { name: 'Rent', amount: 500, currency: 'KRW', dayOfMonth: 5, remindDaysBefore: 1 });
+  await page.goto('/profile');
+  await page.getByRole('button', { name: /^Bills/ }).click();
+  await page.getByRole('button', { name: 'Rent' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Edit bill' });
+  await settledOpen(sheet);
+  await sheet.getByRole('button', { name: /delete/i }).click();
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+  await page.goBack();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/bills$/);
+  await expect(page.getByRole('button', { name: 'Rent' })).toBeVisible();
+});
+
+test('SH17 opening and closing a sheet moves nothing underneath and animates no page', async ({ page }) => {
+  await signUp(page, 'sh17');
+  const wallet = await seedWallet(page, 'KRW', 1000, 'Cash');
+  const food = await seedCategory(page, 'EXPENSE', 'Food');
+  for (let i = 1; i <= 12; i++) await seedTx(page, wallet, food, `Row ${i}`, thisMonth(1, 1, i));
+  await page.goto('/transactions');
+  await expect(page.getByText('Row 12')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => {}));
+  const scroller = page.getByTestId('app-scroll');
+  await scroller.evaluate((el) => el.scrollTo(0, 200));
+  await page.evaluate(() => {
+    const w = window as unknown as { navs: string[] };
+    w.navs = [];
+    new MutationObserver(() => w.navs.push('nav')).observe(document.documentElement, { attributes: true, attributeFilter: ['data-nav', 'data-tap-guard'] });
+  });
+  for (const close of [() => page.goBack(), () => page.keyboard.press('Escape')]) {
+    const sheet = await openAddSheet(page);
+    await settledOpen(sheet);
+    await close();
+    await expect(sheet).toHaveCount(0);
+    await expect.poll(() => sheetEntry(page)).toBeUndefined();
+    expect(await scroller.evaluate((el) => el.scrollTop)).toBe(200);
+  }
+  expect(await page.evaluate(() => (window as unknown as { navs: string[] }).navs)).toEqual([]);
+});

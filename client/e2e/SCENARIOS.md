@@ -5,7 +5,7 @@ scenario is driven through the UI for the feature under test; the API is only
 used to set up preconditions and to verify what was persisted.
 
 Files: `auth.e2e.ts`, `dashboard.e2e.ts`, `transactions.e2e.ts`,
-`wallets.e2e.ts`, `home.e2e.ts`, `settings.e2e.ts`, `profile.e2e.ts`, `capture.e2e.ts`, `transfers.e2e.ts`, `assets.e2e.ts`, `notifications.e2e.ts`, `navigation.e2e.ts`, plus the earlier
+`wallets.e2e.ts`, `home.e2e.ts`, `settings.e2e.ts`, `profile.e2e.ts`, `capture.e2e.ts`, `transfers.e2e.ts`, `assets.e2e.ts`, `notifications.e2e.ts`, `navigation.e2e.ts`, `sheets.e2e.ts`, plus the earlier
 regression suite `app.e2e.ts`.
 
 ## Auth (`auth.e2e.ts`)
@@ -162,3 +162,22 @@ regression suite `app.e2e.ts`.
 | NV9 | Browser Back and Forward | No animation of ours; our own Back does animate |
 | NV10 | Double-tap a Profile row, Back, and Back over Home (where the avatar lies under it); with and without page transitions | Each acts once; the page that opens gets no click |
 | NV11 | Transactions → Home → bell → double-tap a notification that opens Home; with and without page transitions | The same Home with the Add sheet open; one browser Back leaves Home for Transactions |
+
+## Bottom sheets (`sheets.e2e.ts`)
+| ID | Scenario | Expected |
+|---|---|---|
+| SH1 | Drag the header down 70% | The sheet closes, its history entry is gone, focus is back on the + button |
+| SH2 | Drag it down 20%, hold, release | It follows the finger, then settles fully open |
+| SH3 | Flick it 80px, quickly | It closes |
+| SH4 | On the content: drag while scrolled, upwards, at the top, and sideways over the category chips | Scrolls, scrolls, drags the sheet, scrolls the chips |
+| SH5 | Browser Back with a sheet open, Forward, Back | The sheet closes and the page stays, without a reload; Forward shows nothing; the next Back leaves the page |
+| SH6 | Reload with a sheet open, then Back | One Back leaves the page |
+| SH7 | SH1 and SH2 with reduced motion | Same results |
+| SH10 | Close it with X, Escape, a tap and a click outside | Each closes it and leaves no dead Back |
+| SH11 | Open the Wallet list and the calendar in a sheet; pick, drag, Escape, tap outside | Only the list or calendar reacts; the sheet stays |
+| SH12 | Tap Save again while the sheet slides away | Saved once |
+| SH13 | Open `/?add=new`, then Back twice | The sheet closes and does not return; then the page before |
+| SH14 | Double-click a notification that opens the Add sheet | The second click, on the page above the sheet, does not close it |
+| SH15 | A slow sign-out ends while a sheet is open | Login page, nothing of the sheet left, no dead Back |
+| SH16 | Back while "Delete bill?" covers the Edit bill sheet | Both close, nothing is deleted |
+| SH17 | Open and close a sheet over a scrolled page | The page does not move and no page transition runs |

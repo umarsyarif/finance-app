@@ -12,7 +12,7 @@ import { RowsCard } from '@/components/finance/transactions-list';
 import { formatAmount, walletCaption } from '@/lib/format-utils';
 import { WalletTile } from '@/components/finance/wallet-icon';
 import { CategoryIcon } from '@/components/finance/category-icon';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { BottomSheet } from '@/components/bottom-sheet';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { useAppShell } from '@/components/app-layout';
 import { PUSHED_TITLE } from '@/hooks/use-app-navigate';
@@ -35,20 +35,6 @@ function IconButton({ label, children, onClick }: { label: string; children: Rea
     >
       {children}
     </button>
-  );
-}
-
-function FormSheet({ open, onOpenChange, title, children }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; children: React.ReactNode }) {
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="mx-auto max-h-[92vh] max-w-[480px] overflow-y-auto rounded-t-[28px] px-6 pb-8">
-        <SheetHeader className="px-0">
-          <SheetTitle className="text-[19px] font-bold">{title}</SheetTitle>
-          <SheetDescription className="sr-only">{title}</SheetDescription>
-        </SheetHeader>
-        {children}
-      </SheetContent>
-    </Sheet>
   );
 }
 
@@ -165,7 +151,7 @@ export function Wallets() {
       )}
       {error && !empty && <p className="pt-6 text-center text-sm text-muted-foreground">{error}</p>}
 
-      <FormSheet open={!!walletSheet} onOpenChange={(open) => !open && setWalletSheet(null)} title={walletSheet?.wallet ? 'Edit wallet' : 'New wallet'}>
+      <BottomSheet open={!!walletSheet} onOpenChange={(open) => !open && setWalletSheet(null)} title={walletSheet?.wallet ? 'Edit wallet' : 'New wallet'}>
         {walletSheet && (
           <WalletForm
             wallet={walletSheet.wallet}
@@ -176,9 +162,9 @@ export function Wallets() {
             }}
           />
         )}
-      </FormSheet>
+      </BottomSheet>
 
-      <FormSheet open={!!categorySheet} onOpenChange={(open) => !open && setCategorySheet(null)} title={categorySheet?.category ? 'Edit category' : 'New category'}>
+      <BottomSheet open={!!categorySheet} onOpenChange={(open) => !open && setCategorySheet(null)} title={categorySheet?.category ? 'Edit category' : 'New category'}>
         {categorySheet && (
           <CategoryForm
             category={categorySheet.category}
@@ -189,7 +175,7 @@ export function Wallets() {
             }}
           />
         )}
-      </FormSheet>
+      </BottomSheet>
 
       <ConfirmationModal
         isOpen={!!deleteWallet}
