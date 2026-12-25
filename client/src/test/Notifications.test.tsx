@@ -98,7 +98,7 @@ describe('Notifications page', () => {
     const ids = () => screen.getAllByText(/^n\d$/).map((el) => el.textContent);
     const renderInShell = () => render(
       <MemoryRouter initialEntries={['/notifications']}>
-        <Routes><Route element={<AppLayout />}><Route path="notifications" element={<Notifications />} /></Route></Routes>
+        <Routes><Route path="*" element={<AppLayout tabs={null} pushed={<Route path="notifications" element={<Notifications />} />} />} /></Routes>
       </MemoryRouter>
     );
 

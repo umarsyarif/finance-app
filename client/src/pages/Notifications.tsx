@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Bell, CheckCheck, ChevronLeft, SlidersHorizontal } from 'lucide-react';
+import { Bell, CheckCheck, SlidersHorizontal } from 'lucide-react';
 import { toast } from 'sonner';
 import { FilterChips } from '@/components/finance/filter-chips';
 import { NotificationCard } from '@/components/notifications/notification-card';
+import { PushedBar } from '@/components/page-header';
 import { useAppShell } from '@/components/app-layout';
+import { useAppNavigate } from '@/hooks/use-app-navigate';
 import { useNotifications, type AppNotification } from '@/hooks/use-notifications';
 import { pushStatus, type PushStatus } from '@/services/push.service';
 import { Bone, CardSkeleton, Loading } from '@/components/skeletons';
@@ -25,7 +26,7 @@ function groupLabel(iso: string) {
 const roundBtn = 'flex size-11 items-center justify-center rounded-full bg-card shadow-resting hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 export default function Notifications() {
-  const navigate = useNavigate();
+  const { go } = useAppNavigate();
   const { dataVersion, notifyDataChanged } = useAppShell();
   const { items, unreadCount, loading, error, hasMore, loadMore, markRead } = useNotifications(dataVersion);
   const [filter, setFilter] = useState<Filter>('all');
@@ -46,7 +47,7 @@ export default function Notifications() {
   const read = (ids: string[] | 'all') => markRead(ids).then(notifyDataChanged).catch(() => toast.error("Couldn't mark as read"));
   const open = (item: AppNotification) => {
     read([item.id]);
-    navigate(item.url);
+    go(item.url);
   };
 
   const shown = items.filter((i) => filter === 'all' || (filter === 'reminders') === isReminder(i));
@@ -64,7 +65,7 @@ export default function Notifications() {
 
   return (
     <div className="flex flex-col gap-5">
-      <Link to="/" className="inline-flex items-center gap-1 self-start text-sm text-muted-foreground"><ChevronLeft className="size-4" />Home</Link>
+      <PushedBar />
       <section className="flex items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-[32px] font-bold leading-[1.1] tracking-[-0.02em]">Notifications</h1>
@@ -74,7 +75,7 @@ export default function Notifications() {
         </div>
         <div className="flex shrink-0 gap-2">
           <button type="button" aria-label="Mark all read" onClick={() => read('all')} className={roundBtn}><CheckCheck className="size-5" /></button>
-          <button type="button" aria-label="Notification settings" onClick={() => navigate('/profile#notifications')} className={roundBtn}><SlidersHorizontal className="size-5" /></button>
+          <button type="button" aria-label="Notification settings" onClick={() => go('/profile#notifications')} className={roundBtn}><SlidersHorizontal className="size-5" /></button>
         </div>
       </section>
       <FilterChips<Filter>

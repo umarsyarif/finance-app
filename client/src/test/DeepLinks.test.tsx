@@ -36,10 +36,12 @@ const renderAt = (url: string) =>
     <MemoryRouter initialEntries={[url]}>
       <Probe />
       <Routes>
-        <Route element={<AppLayout />}>
-          <Route path="" element={<Dashboard />} />
-          <Route path="transactions" element={<MonthlyTransactionsView />} />
-        </Route>
+        <Route path="*" element={
+          <AppLayout
+            tabs={<><Route path="" element={<Dashboard />} /><Route path="transactions" element={<MonthlyTransactionsView />} /></>}
+            pushed={null}
+          />
+        } />
       </Routes>
     </MemoryRouter>
   );

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Camera, ChevronRight, KeyRound, LogOut, Pencil, Receipt, ScanFace, Smartphone, Trash2, Wallet } from 'lucide-react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
 import { AxiosError } from 'axios';
 import { ApiTokenSettings } from '@/components/api-token-settings';
@@ -16,6 +16,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { useAuth } from '@/contexts/auth.context';
 import { useTheme } from '@/contexts/theme.context';
 import { useAppShell } from '@/components/app-layout';
+import { useAppNavigate } from '@/hooks/use-app-navigate';
 import { useWallets } from '@/hooks/use-wallets';
 import { currenciesOf } from '@/lib/selection';
 import axios from '@/lib/axios';
@@ -45,7 +46,7 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 
 export default function Profile() {
   const { user, refreshUser, logout, biometricEnabled, biometricSupported, enableBiometric, disableBiometric } = useAuth();
-  const navigate = useNavigate();
+  const { go } = useAppNavigate();
   const { hash } = useLocation();
   useEffect(() => { if (hash === '#notifications') document.getElementById('notifications')?.scrollIntoView(); }, [hash]);
   const { theme, setTheme } = useTheme();
@@ -160,8 +161,8 @@ export default function Profile() {
 
         <SectionLabel>Money</SectionLabel>
         <section aria-label="Money" className="rounded-[24px] bg-card px-5 py-1 shadow-resting">
-          <Row icon={Wallet} title="Wallets & categories" subtitle="Accounts, balances and categories" onClick={() => navigate('/wallets')} />
-          <Row icon={Receipt} title="Bills" subtitle="Monthly reminders" onClick={() => navigate('/bills')} />
+          <Row icon={Wallet} title="Wallets & categories" subtitle="Accounts, balances and categories" onClick={() => go('/wallets')} />
+          <Row icon={Receipt} title="Bills" subtitle="Monthly reminders" onClick={() => go('/bills')} />
         </section>
 
         <SectionLabel>Preferences</SectionLabel>

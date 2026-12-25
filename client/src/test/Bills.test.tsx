@@ -25,7 +25,7 @@ const serve = (bills: unknown[]) => vi.mocked(axios.get).mockResolvedValue({ dat
 // In the real shell: saving tells it that data changed, and that refetches the bills
 const renderPage = () => render(
   <MemoryRouter initialEntries={['/bills']}>
-    <Routes><Route element={<AppLayout />}><Route path="bills" element={<Bills />} /></Route></Routes>
+    <Routes><Route path="*" element={<AppLayout tabs={null} pushed={<Route path="bills" element={<Bills />} />} />} /></Routes>
   </MemoryRouter>
 );
 

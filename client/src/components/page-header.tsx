@@ -1,3 +1,5 @@
+import { ChevronLeft } from "lucide-react"
+import { useAppNavigate } from "@/hooks/use-app-navigate"
 import { cn } from "@/lib/utils"
 
 // Page title block from DESIGN.md: optional eyebrow, one Display title, optional pill action
@@ -15,6 +17,23 @@ export function PageTitle({ eyebrow, title, action, className }: {
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </section>
+  )
+}
+
+// First on every pushed page: Back on the left, an optional action on the right; stays at the top while scrolling
+export function PushedBar({ action }: { action?: React.ReactNode }) {
+  const { back } = useAppNavigate()
+  return (
+    <div className="sticky top-0 z-10 -mx-6 flex min-h-[60px] items-center justify-between gap-4 bg-background px-6 py-2">
+      <button
+        type="button"
+        onClick={back}
+        className="-ml-2 inline-flex h-11 items-center gap-1 rounded-full pl-1 pr-3 text-[15px] font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        <ChevronLeft aria-hidden className="size-5" />Back
+      </button>
+      {action}
+    </div>
   )
 }
 

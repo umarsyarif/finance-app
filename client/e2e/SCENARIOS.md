@@ -5,7 +5,7 @@ scenario is driven through the UI for the feature under test; the API is only
 used to set up preconditions and to verify what was persisted.
 
 Files: `auth.e2e.ts`, `dashboard.e2e.ts`, `transactions.e2e.ts`,
-`wallets.e2e.ts`, `home.e2e.ts`, `settings.e2e.ts`, `profile.e2e.ts`, `capture.e2e.ts`, `transfers.e2e.ts`, `assets.e2e.ts`, `notifications.e2e.ts`, plus the earlier
+`wallets.e2e.ts`, `home.e2e.ts`, `settings.e2e.ts`, `profile.e2e.ts`, `capture.e2e.ts`, `transfers.e2e.ts`, `assets.e2e.ts`, `notifications.e2e.ts`, `navigation.e2e.ts`, plus the earlier
 regression suite `app.e2e.ts`.
 
 ## Auth (`auth.e2e.ts`)
@@ -146,3 +146,13 @@ regression suite `app.e2e.ts`.
 | N1 | Mocked list: a BILL (unread, today) and a SHORTCUT_SAVED (read, yesterday) | Home bell reads "Notifications, 1 unread"; the page shows "Today"/"Yesterday", "Record payment" and "View"; "Mark all read" posts `{ all: true }` |
 | N2 | Create a bill via Profile → Bills → Add bill, then open `/?add=bill:<id>` | The list shows the bill and "Every month on the 5th"; the Add transaction sheet opens with the bill's amount, name and wallet "Cash"; saving creates one transaction |
 | N3 | Profile → Notifications: Daily reminder off, time 20:30, Monthly summary off; reload | `GET /api/notifications/settings` returns the saved values and the switches show them |
+
+## Pushed pages (`navigation.e2e.ts`)
+| ID | Scenario | Expected |
+|---|---|---|
+| NV1 | Profile scrolled down → Wallets → Back | Wallets covers the whole screen, tab bar included, and has focus; Profile is back at the same scroll position with focus on the row |
+| NV1b | Profile → Wallets, reload, Back | Profile is mounted underneath again; Back steps back in history to it |
+| NV2 | Open `/bills`, `/wallets`, `/notifications` directly, then Back | No tab bar; Back goes to `/profile`, `/profile`, `/` |
+| NV3 | Home → card arrow → rename the wallet → Back | Home shows the new name without a page reload |
+| NV4 | Browser Back from Wallets | The same Profile at the same scroll position |
+| NV5 | Pull down on Wallets while Profile underneath is scrolled | Wallets shows a wallet added elsewhere, without a page reload; Profile does not move |

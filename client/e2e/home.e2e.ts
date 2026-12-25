@@ -1,6 +1,6 @@
 // Scenarios H1–H14 (see SCENARIOS.md)
 import { type Page } from '@playwright/test';
-import { test, expect, api, signUp, seedWallet, seedCategory, seedTx, thisMonth, prevMonth, card, row, openAddSheet, fillTransaction, saveButton } from './helpers';
+import { test, expect, api, signUp, seedWallet, seedCategory, seedTx, thisMonth, prevMonth, card, row, openAddSheet, fillTransaction, saveButton, pullDown } from './helpers';
 
 const total = (page: Page) => page.getByRole('region', { name: 'Total' });
 const summary = (page: Page) => page.locator('section', { has: page.getByRole('heading', { name: 'Summary' }) });
@@ -166,18 +166,6 @@ test('H12 a user with no transactions sees the empty state and zeroes', async ({
   await expect(summary(page)).toContainText('₩0');
   await expect(summary(page)).toContainText('No transactions in');
 });
-
-// A vertical touch drag (the app's own pull-to-refresh gesture)
-async function pullDown(page: Page, distance = 220) {
-  await page.evaluate(async (d) => {
-    const at = (y: number) => [new Touch({ identifier: 1, target: document.body, clientX: 180, clientY: y })];
-    const fire = (type: string, y: number) =>
-      window.dispatchEvent(new TouchEvent(type, { touches: type === 'touchend' ? [] : at(y), bubbles: true }));
-    fire('touchstart', 100);
-    for (let y = 120; y <= 100 + d; y += 20) fire('touchmove', y);
-    fire('touchend', 100 + d);
-  }, distance);
-}
 
 test('H13 pulling down at the top refreshes Home without a reload', async ({ page }) => {
   await signUp(page, 'h13');

@@ -63,6 +63,7 @@ export function usePullToRefresh(onRefresh: () => Promise<void> | void, scrollRe
     window.addEventListener('touchend', onEnd);
     window.addEventListener('touchcancel', onEnd);
     return () => {
+      setPull(0); // scrollRef changed mid-pull: this gesture's touchend is no longer heard
       window.removeEventListener('touchstart', onStart);
       window.removeEventListener('touchmove', onMove);
       window.removeEventListener('touchend', onEnd);

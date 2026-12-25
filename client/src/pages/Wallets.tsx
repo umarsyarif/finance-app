@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { isAxiosError } from 'axios';
-import { PageTitle, PillButton } from '@/components/page-header';
+import { PageTitle, PillButton, PushedBar } from '@/components/page-header';
 import { useWallets } from '@/hooks/use-wallets';
 import { useCategories } from '@/hooks/use-categories';
 import { WalletForm } from '@/components/finance/wallet-form';
@@ -90,6 +90,7 @@ export function Wallets() {
 
   return (
     <>
+      <PushedBar />
       <PageTitle
         eyebrow="Accounts"
         title="Wallets"

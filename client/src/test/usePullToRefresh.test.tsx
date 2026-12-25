@@ -55,6 +55,15 @@ describe('usePullToRefresh', () => {
     expect(onRefresh).not.toHaveBeenCalled();
   });
 
+  it('drops a pull in progress when another page takes over the scrolling', async () => {
+    const { result, rerender } = renderHook(({ ref }) => usePullToRefresh(vi.fn(), ref), { initialProps: { ref: { current: document.createElement('div') } } });
+    await act(async () => { touch('touchstart', 100, 100); touch('touchmove', 100, 160); });
+    expect(result.current.pull).toBeGreaterThan(0);
+    rerender({ ref: { current: document.createElement('div') } });
+    await act(async () => touch('touchend', 0, 0));
+    expect(result.current.pull).toBe(0);
+  });
+
   it('ignores mostly-horizontal swipes (wallet card carousel)', async () => {
     const onRefresh = vi.fn();
     renderHook(() => usePullToRefresh(onRefresh));

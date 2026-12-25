@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import { LayoutGrid, Plus, ReceiptText, UserRound, Gem } from 'lucide-react';
+import { useAppNavigate } from '@/hooks/use-app-navigate';
 import { cn } from '@/lib/utils';
 
 const tabs = [
@@ -12,6 +13,7 @@ const tabs = [
 
 // Bottom bar from DESIGN.md: four tabs around a raised Add button that is never a tab
 export function AppFooter({ onAdd }: { onAdd: () => void }) {
+    const { linkTo } = useAppNavigate();
     return (
         <nav
             aria-label="Main"
@@ -21,7 +23,7 @@ export function AppFooter({ onAdd }: { onAdd: () => void }) {
                 tab ? (
                     <NavLink
                         key={tab.to}
-                        to={tab.to}
+                        {...linkTo(tab.to)}
                         end={tab.to === '/'}
                         className={({ isActive }) => cn(
                             'relative flex flex-col items-center gap-1 py-2 text-xs transition-colors',

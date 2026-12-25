@@ -15,10 +15,12 @@ const renderAt = (path: string) =>
   render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route element={<AppLayout />}>
-          <Route path="/" element={<p>home</p>} />
-          <Route path="/wallets" element={<p>wallets</p>} />
-        </Route>
+        <Route path="*" element={
+          <AppLayout
+            tabs={<><Route path="" element={<p>home</p>} /><Route path="transactions" element={<p>transactions</p>} /></>}
+            pushed={<Route path="wallets" element={<p>wallets</p>} />}
+          />
+        } />
       </Routes>
     </MemoryRouter>
   );
@@ -31,8 +33,8 @@ describe('header placement', () => {
     expect(screen.getByRole('button', { name: /theme/i })).toBeInTheDocument();
   });
 
-  it('shows none of it on other pages', () => {
-    renderAt('/wallets');
+  it.each(['/transactions', '/wallets'])('shows none of it on %s', (path) => {
+    renderAt(path);
     expect(screen.queryByText(/Good (morning|afternoon|evening)/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /theme/i })).not.toBeInTheDocument();
   });

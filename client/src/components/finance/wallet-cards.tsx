@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useAppNavigate } from '@/hooks/use-app-navigate';
 import { useWallets } from '@/hooks/use-wallets';
 import axios from '@/lib/axios';
 import { getStartOfMonth, getEndOfMonth } from '@/lib/date-utils';
@@ -26,6 +27,7 @@ const LONG_PRESS_MS = 500;
 // Horizontal snap row of wallet cards (DESIGN.md "Wallet Card"); the card in view is the selected wallet
 export function WalletCards({ selectedWalletId, onSelect, onOpen, walletIds, month, refreshKey }: WalletCardsProps) {
   const { wallets: allWallets, loading, error, refetch, setMainWallet } = useWallets(refreshKey);
+  const manage = useAppNavigate().linkTo('/wallets');
   const wallets = useMemo(
     () => (walletIds ? allWallets.filter((w) => walletIds.includes(w.id)) : allWallets),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -128,7 +130,7 @@ export function WalletCards({ selectedWalletId, onSelect, onOpen, walletIds, mon
     return (
       <div className="space-y-4 rounded-[24px] bg-card p-6 text-center shadow-resting">
         <p className="text-muted-foreground">No wallets found. Create your first wallet to get started!</p>
-        <Link to="/wallets"><PillButton className="bg-muted">Add a wallet</PillButton></Link>
+        <Link {...manage}><PillButton className="bg-muted">Add a wallet</PillButton></Link>
       </div>
     );
   }
@@ -176,9 +178,9 @@ export function WalletCards({ selectedWalletId, onSelect, onOpen, walletIds, mon
                 </p>
               </div>
               <Link
-                to="/wallets"
+                {...manage}
                 aria-label={`Manage ${wallet.name}`}
-                onClick={(e) => e.stopPropagation()}
+                onClick={(e) => { e.stopPropagation(); manage.onClick(e); }}
                 onPointerDown={(e) => e.stopPropagation()}
                 className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted hover:bg-border focus-visible:outline-2 focus-visible:outline-ring"
               >

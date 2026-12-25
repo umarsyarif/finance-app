@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { Outlet, useLocation, useSearchParams } from 'react-router-dom';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import axios from '@/lib/axios';
 import type { Bill } from '@/hooks/use-bills';
@@ -9,6 +9,7 @@ import { AppFooter } from './app-footer';
 import { AddTransactionSheet } from './finance/add-transaction-sheet';
 import { RefreshCw } from 'lucide-react';
 import { secureStorage } from '@/services/secure-storage.service';
+import { parentOf, type Background } from '@/hooks/use-app-navigate';
 import { PULL_THRESHOLD, usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { checkForAppUpdate } from '@/lib/app-update';
 import { cn } from '@/lib/utils';
@@ -45,14 +46,33 @@ function usePersisted(key: string) {
   return [value, set] as const;
 }
 
-export function AppLayout() {
-  const { pathname, hash } = useLocation();
+const pageWidth = 'w-full max-w-[480px] mx-auto px-6 flex flex-grow flex-col pb-12';
+
+// Both props are <Route> elements. A pushed page covers the tab page it was opened from, which stays mounted.
+export function AppLayout({ tabs, pushed }: { tabs: React.ReactNode; pushed: React.ReactNode }) {
+  const location = useLocation();
+  const covered = parentOf(location.pathname) !== undefined;
+  const pushedPath = covered ? location.pathname : null;
+  // null: a pushed page opened by a direct link has nothing underneath
+  const tabLocation: Background | null = covered ? location.state?.background ?? null : location;
   // Pages scroll inside this element, not the document: iOS WebKit kept stranding a position:fixed
   // bottom nav mid-screen, so the nav is a plain flex child below the scroller instead
   const scroller = useRef<HTMLDivElement>(null);
   // A new page starts at the top (the router keeps the previous page's scroll otherwise);
   // a #hash link is left to the page, whose own scrollIntoView runs before this effect
-  useEffect(() => { if (!hash) scroller.current?.scrollTo?.(0, 0); }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!tabLocation?.hash) scroller.current?.scrollTo?.(0, 0); }, [tabLocation?.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Focus moves to a pushed page when it opens and returns to what had it when it closes
+  const pushedPage = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (pushedPath) {
+      opener.current ??= document.activeElement as HTMLElement | null;
+      pushedPage.current?.focus({ preventScroll: true });
+    } else {
+      if (opener.current?.isConnected) opener.current.focus({ preventScroll: true });
+      opener.current = null;
+    }
+  }, [pushedPath]);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const [draft, setDraft] = useState<TransactionDraft | undefined>();
@@ -62,7 +82,7 @@ export function AppLayout() {
     if (!add) return;
     const next = new URLSearchParams(searchParams);
     next.delete('add');
-    setSearchParams(next, { replace: true }); // a re-render or Back must not reopen it
+    setSearchParams(next, { replace: true, state: location.state }); // a re-render or Back must not reopen it
     if (add === 'new') { setDraft(undefined); setIsAddOpen(true); return; }
     const billId = add.startsWith('bill:') ? add.slice(5) : null;
     if (!billId) return;
@@ -82,42 +102,63 @@ export function AppLayout() {
   const { pull, refreshing } = usePullToRefresh(async () => {
     notifyDataChanged();
     await Promise.all([checkForAppUpdate(), new Promise((r) => setTimeout(r, 600))]);
-  }, scroller);
+  }, covered ? pushedPage : scroller);
 
   return (
-    <div className="h-dvh flex flex-col w-full overflow-hidden">
-      {(pull > 0 || refreshing) && (
-        <div
-          role="status"
-          aria-label={refreshing ? 'Refreshing' : 'Pull to refresh'}
-          // Overlay, not in the page flow: the page must not move during a pull
-          className="pointer-events-none fixed inset-x-0 top-[env(safe-area-inset-top)] z-30 flex items-end justify-center overflow-hidden text-muted-foreground"
-          style={{ height: refreshing ? 48 : pull }}
-        >
-          <span className="mb-2 rounded-full bg-card p-2 shadow-resting" style={refreshing ? undefined : { opacity: Math.min(1, pull / PULL_THRESHOLD) }}>
-            <RefreshCw
-              className={refreshing ? 'size-5 animate-spin' : 'size-5'}
-              style={refreshing ? undefined : { transform: `rotate(${(pull / PULL_THRESHOLD) * 270}deg)` }}
-            />
-          </span>
-        </div>
-      )}
-      <div ref={scroller} data-testid="app-scroll" className="flex flex-1 flex-col overflow-y-auto overscroll-y-contain">
-        {pathname === '/' && <AppHeader refreshKey={dataVersion} />}
-        <main className={cn('w-full max-w-[480px] mx-auto px-6 flex flex-grow flex-col pb-12', pathname !== '/' && 'pt-6')}>
-          <ShellContext.Provider value={{ selectedWalletId, setSelectedWalletId, selectedCurrency, setSelectedCurrency, dataVersion, notifyDataChanged }}>
-            <Outlet />
-          </ShellContext.Provider>
-        </main>
+    <ShellContext.Provider value={{ selectedWalletId, setSelectedWalletId, selectedCurrency, setSelectedCurrency, dataVersion, notifyDataChanged }}>
+      <div className="relative h-dvh flex flex-col w-full overflow-hidden">
+        {(pull > 0 || refreshing) && (
+          <div
+            role="status"
+            aria-label={refreshing ? 'Refreshing' : 'Pull to refresh'}
+            // Overlay, not in the page flow: the page must not move during a pull. Above a pushed page (z-45)
+            className="pointer-events-none fixed inset-x-0 top-[env(safe-area-inset-top)] z-[46] flex items-end justify-center overflow-hidden text-muted-foreground"
+            style={{ height: refreshing ? 48 : pull }}
+          >
+            <span className="mb-2 rounded-full bg-card p-2 shadow-resting" style={refreshing ? undefined : { opacity: Math.min(1, pull / PULL_THRESHOLD) }}>
+              <RefreshCw
+                className={refreshing ? 'size-5 animate-spin' : 'size-5'}
+                style={refreshing ? undefined : { transform: `rotate(${(pull / PULL_THRESHOLD) * 270}deg)` }}
+              />
+            </span>
+          </div>
+        )}
+        {/* Same place in the tree whether covered or not, or the tab page would remount and lose its state */}
+        {tabLocation && (
+          <div inert={covered} className="flex min-h-0 flex-1 flex-col">
+            <div ref={scroller} data-testid="app-scroll" className="flex flex-1 flex-col overflow-y-auto overscroll-y-contain">
+              {tabLocation.pathname === '/' && <AppHeader refreshKey={dataVersion} />}
+              <main className={cn(pageWidth, tabLocation.pathname !== '/' && 'pt-6')}>
+                <Routes location={tabLocation}>{tabs}</Routes>
+              </main>
+            </div>
+            {/* In Routes so that its active tab is the covered page, not the pushed one */}
+            <Routes location={tabLocation}>
+              <Route path="*" element={<AppFooter onAdd={() => { setDraft(undefined); setIsAddOpen(true); }} />} />
+            </Routes>
+          </div>
+        )}
+        {covered && (
+          <div
+            key={pushedPath}
+            ref={pushedPage}
+            data-testid="pushed-page"
+            tabIndex={-1}
+            className="absolute inset-0 z-[45] flex flex-col overflow-y-auto overscroll-y-contain bg-background outline-none"
+          >
+            <main className={pageWidth}>
+              <Routes>{pushed}</Routes>
+            </main>
+          </div>
+        )}
+        <AddTransactionSheet
+          open={isAddOpen}
+          onOpenChange={(o) => { setIsAddOpen(o); if (!o) setDraft(undefined); }}
+          initialDraft={draft}
+          defaultWalletId={selectedWalletId}
+          onTransactionChange={notifyDataChanged}
+        />
       </div>
-      <AppFooter onAdd={() => { setDraft(undefined); setIsAddOpen(true); }} />
-      <AddTransactionSheet
-        open={isAddOpen}
-        onOpenChange={(o) => { setIsAddOpen(o); if (!o) setDraft(undefined); }}
-        initialDraft={draft}
-        defaultWalletId={selectedWalletId}
-        onTransactionChange={notifyDataChanged}
-      />
-    </div>
+    </ShellContext.Provider>
   );
 }

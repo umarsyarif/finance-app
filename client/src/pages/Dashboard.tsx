@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { WalletCards } from '@/components/finance/wallet-cards';
 import { RowsCard, TransactionRow, type Transaction } from '@/components/finance/transactions-list';
@@ -10,6 +10,7 @@ import { CurrencySummary } from '@/components/finance/currency-summary';
 import { YearChart } from '@/components/finance/year-chart';
 import { PageTitle, PillButton } from '@/components/page-header';
 import { useAppShell } from '@/components/app-layout';
+import { useAppNavigate } from '@/hooks/use-app-navigate';
 import { useWallets } from '@/hooks/use-wallets';
 import { useTransactions } from '@/hooks/use-transactions';
 import { useStats } from '@/hooks/use-stats';
@@ -22,7 +23,7 @@ const LATEST = 5;
 
 // Home: one currency at a time (toggle), its wallets, newest activity, and the chosen month's summary
 export default function Dashboard() {
-  const navigate = useNavigate();
+  const { go } = useAppNavigate();
   const { selectedWalletId, setSelectedWalletId, selectedCurrency, setSelectedCurrency, dataVersion, notifyDataChanged } = useAppShell();
   const { wallets, loading: walletsLoading, error: walletsError, refetch } = useWallets(dataVersion);
   // Notification deep link: ?month=yyyy-mm opens that month, then the param goes away
@@ -71,7 +72,7 @@ export default function Dashboard() {
 
   const openWallet = (walletId: string) => {
     setSelectedWalletId(walletId);
-    navigate('/transactions');
+    go('/transactions');
   };
   // Open a wallet of Home's currency: keep the shell's selection if it is one, else that currency's default
   const seeAll = () => openWallet(walletIds.includes(selectedWalletId ?? '') ? selectedWalletId! : resolveWalletId(inCurrency)!);

@@ -1,0 +1,213 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
+import { Link, MemoryRouter, Route, Routes, useLocation, useNavigate, type NavigateFunction } from 'react-router-dom';
+import { AppLayout, useAppShell } from '@/components/app-layout';
+import { PushedBar } from '@/components/page-header';
+import { parentOf, useAppNavigate } from '@/hooks/use-app-navigate';
+import { PULL_THRESHOLD } from '@/hooks/use-pull-to-refresh';
+
+vi.mock('@/lib/axios', () => ({ default: { get: vi.fn().mockResolvedValue({ data: { data: { bills: [] } } }) } }));
+vi.mock('@/services/secure-storage.service', () => ({ secureStorage: { getItem: () => null, setItem: vi.fn() } }));
+vi.mock('@/components/app-header', () => ({ AppHeader: () => null }));
+vi.mock('@/components/finance/add-transaction-sheet', () => ({ AddTransactionSheet: ({ open }: { open: boolean }) => (open ? <p>add sheet</p> : null) }));
+
+let nav: ReturnType<typeof useAppNavigate>;
+let raw: NavigateFunction;
+const Probe = () => {
+  nav = useAppNavigate();
+  raw = useNavigate();
+  const l = useLocation();
+  return <div data-testid="path">{l.pathname + l.search}</div>;
+};
+const path = () => screen.getByTestId('path').textContent;
+
+function Counter({ name }: { name: string }) {
+  const [n, setN] = useState(0);
+  return <button onClick={() => setN(n + 1)}>{`${name} ${n}`}</button>;
+}
+const counter = () => screen.getByRole('button', { name: /^home \d/, hidden: true });
+const Version = () => <p>{`version ${useAppShell().dataVersion}`}</p>;
+const LinkToWallets = () => <Link {...useAppNavigate().linkTo('/wallets')}>wallets link</Link>;
+
+const renderAt = (...entries: (string | { pathname: string; state: object })[]) => render(
+  <MemoryRouter initialEntries={entries}>
+    <Probe />
+    <Routes>
+      <Route path="*" element={
+        <AppLayout
+          tabs={<>
+            <Route path="" element={<><Counter name="home" /><LinkToWallets /></>} />
+            <Route path="transactions" element={<p>transactions page</p>} />
+            <Route path="profile" element={<p>profile page</p>} />
+            <Route path="*" element={<p>404 page</p>} />
+          </>}
+          pushed={<>
+            <Route path="wallets" element={<><PushedBar /><p>wallets page</p><Version /></>} />
+            <Route path="bills" element={<p>bills page</p>} />
+            <Route path="notifications" element={<p>notifications page</p>} />
+          </>}
+        />
+      } />
+    </Routes>
+  </MemoryRouter>
+);
+const tabBar = () => screen.queryByRole('navigation', { name: 'Main', hidden: true });
+
+describe('pushed pages', () => {
+  it.each([
+    ['/transactions/abc', '/transactions'], ['/wallets', '/profile'], ['/bills', '/profile'], ['/notifications', '/'],
+    ['/wallets/', '/profile'], ['/transactions', undefined], ['/transactions/', undefined], ['/', undefined], ['/nope', undefined],
+  ])('parentOf(%s) is %s', (path, parent) => expect(parentOf(path)).toBe(parent));
+
+  it('keeps the covered page mounted, inert and in its state', () => {
+    renderAt('/');
+    fireEvent.click(counter());
+    act(() => nav.go('/wallets'));
+    expect(screen.getByTestId('pushed-page')).toHaveTextContent('wallets page');
+    expect(counter()).toHaveTextContent('1');
+    expect(counter().closest('[inert]')).not.toBeNull();
+    expect(tabBar()!.closest('[inert]')).not.toBeNull();
+    expect(screen.getByTestId('pushed-page').closest('[inert]')).toBeNull();
+    act(() => nav.back());
+    expect(screen.queryByTestId('pushed-page')).toBeNull();
+    expect(path()).toBe('/');
+    expect(counter()).toHaveTextContent('1');
+    expect(counter().closest('[inert]')).toBeNull();
+  });
+
+  it('a direct link stands alone and Back goes to the parent', () => {
+    renderAt('/bills');
+    expect(screen.getByText('bills page')).toBeInTheDocument();
+    expect(tabBar()).toBeNull();
+    act(() => nav.back());
+    expect(path()).toBe('/profile');
+    expect(screen.getByText('profile page')).toBeInTheDocument();
+    expect(screen.queryByText('bills page')).toBeNull();
+  });
+
+  it('after a reload the page underneath is there again and Back returns to it', () => {
+    renderAt('/', { pathname: '/wallets', state: { background: { pathname: '/', search: '', hash: '' } } });
+    expect(screen.getByText('wallets page')).toBeInTheDocument();
+    expect(counter().closest('[inert]')).not.toBeNull();
+    act(() => nav.back());
+    expect(path()).toBe('/');
+    expect(screen.queryByTestId('pushed-page')).toBeNull();
+  });
+
+  it('going from a pushed page to a tab page leaves it behind', () => {
+    renderAt('/');
+    act(() => nav.go('/notifications'));
+    act(() => nav.go('/transactions'));
+    expect(path()).toBe('/transactions');
+    expect(screen.queryByTestId('pushed-page')).toBeNull();
+    act(() => raw(-1));
+    expect(path()).toBe('/');
+  });
+
+  it('a pushed page opened from a pushed page takes its place over the same tab page', () => {
+    renderAt('/');
+    fireEvent.click(counter());
+    act(() => nav.go('/notifications'));
+    act(() => nav.go('/bills'));
+    expect(screen.getByTestId('pushed-page')).toHaveTextContent('bills page');
+    expect(counter()).toHaveTextContent('1');
+    act(() => nav.back());
+    expect(path()).toBe('/');
+  });
+
+  it('opening the current tab again adds no history entry', () => {
+    renderAt('/transactions', '/');
+    act(() => nav.go('/'));
+    act(() => raw(-1));
+    expect(path()).toBe('/transactions');
+  });
+
+  it('a link opens its page; modified clicks are left to the browser', () => {
+    renderAt('/');
+    const link = screen.getByRole('link', { name: 'wallets link' });
+    const meta = createEvent.click(link, { metaKey: true });
+    // jsdom cannot open tabs, so stop its "not implemented" navigation after React has seen the event
+    let prevented: boolean | undefined;
+    window.addEventListener('click', (e) => { prevented = e.defaultPrevented; e.preventDefault(); }, { once: true });
+    fireEvent(link, meta);
+    expect(prevented).toBe(false);
+    expect(path()).toBe('/');
+    fireEvent.click(link);
+    expect(path()).toBe('/wallets');
+  });
+
+  it('the tab bar keeps marking the covered tab', () => {
+    renderAt('/');
+    act(() => nav.go('/wallets'));
+    expect(within(tabBar()!).getByRole('link', { name: 'Home', hidden: true })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('an unknown path is a tab page; a pushed path without a route yet never shows the 404 page', () => {
+    const { unmount } = renderAt('/nope');
+    expect(screen.getByText('404 page')).toBeInTheDocument();
+    expect(screen.queryByTestId('pushed-page')).toBeNull();
+    unmount();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {}); // the router's "No routes matched"
+    renderAt('/transactions/abc');
+    expect(screen.getByTestId('pushed-page')).toBeInTheDocument();
+    expect(screen.queryByText('404 page')).toBeNull();
+    warn.mockRestore();
+  });
+
+  it('takes focus on opening and gives it back on closing', () => {
+    renderAt('/');
+    counter().focus();
+    act(() => nav.go('/wallets'));
+    expect(screen.getByTestId('pushed-page')).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(path()).toBe('/');
+    expect(counter()).toHaveFocus();
+  });
+
+  it('?add= on a pushed page opens the sheet and keeps the page underneath', () => {
+    renderAt('/');
+    fireEvent.click(counter());
+    act(() => nav.go('/wallets?add=new'));
+    expect(screen.getByText('add sheet')).toBeInTheDocument();
+    expect(path()).toBe('/wallets');
+    expect(counter()).toHaveTextContent('1');
+  });
+
+  describe('scrolling', () => {
+    const scrollTo = vi.fn();
+    beforeEach(() => { scrollTo.mockClear(); HTMLElement.prototype.scrollTo = scrollTo as unknown as HTMLElement['scrollTo']; });
+    afterEach(() => { delete (HTMLElement.prototype as Partial<HTMLElement>).scrollTo; });
+
+    it('opening and closing a pushed page leaves the covered page where it was', () => {
+      renderAt('/');
+      scrollTo.mockClear();
+      act(() => nav.go('/wallets'));
+      act(() => nav.back());
+      expect(scrollTo).not.toHaveBeenCalled();
+      act(() => nav.go('/transactions'));
+      expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    });
+
+    const pull = async () => {
+      const touch = (type: string, y: number) => {
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'touches', { value: [{ clientX: 100, clientY: y }] });
+        document.body.dispatchEvent(event);
+      };
+      await act(async () => { touch('touchstart', 100); touch('touchmove', 100 + PULL_THRESHOLD * 3); touch('touchend', 0); });
+    };
+
+    it('pull to refresh follows the pushed page, not the covered one', async () => {
+      renderAt('/');
+      screen.getByTestId('app-scroll').scrollTop = 300;
+      act(() => nav.go('/wallets'));
+      screen.getByTestId('pushed-page').scrollTop = 300;
+      await pull();
+      expect(screen.getByText('version 0')).toBeInTheDocument();
+      screen.getByTestId('pushed-page').scrollTop = 0;
+      await pull();
+      expect(screen.getByText('version 1')).toBeInTheDocument();
+    });
+  });
+});

@@ -39,7 +39,7 @@ beforeEach(() => {
 
 const renderPage = () => render(
   <MemoryRouter initialEntries={['/wallets']}>
-    <Routes><Route element={<AppLayout />}><Route path="wallets" element={<Wallets />} /></Route></Routes>
+    <Routes><Route path="*" element={<AppLayout tabs={null} pushed={<Route path="wallets" element={<Wallets />} />} />} /></Routes>
   </MemoryRouter>
 );
 const confirmDelete = async (name: string) => {

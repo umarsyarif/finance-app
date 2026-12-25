@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import axios from '@/lib/axios';
-import { PageTitle, PillButton } from '@/components/page-header';
+import { PageTitle, PillButton, PushedBar } from '@/components/page-header';
 import { FormSheet } from '@/components/assets/form-sheet';
 import { BillForm } from '@/components/bills/bill-form';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
@@ -39,6 +39,7 @@ export default function Bills() {
 
   return (
     <>
+      <PushedBar />
       <PageTitle eyebrow="Money" title="Bills" action={<PillButton onClick={() => setEditing('new')}><Plus />Add bill</PillButton>} />
       {error && <p role="alert" className="text-sm text-expense">{error}</p>}
       {loading && bills.length === 0 && !error && (
