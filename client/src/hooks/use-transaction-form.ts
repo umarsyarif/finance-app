@@ -45,6 +45,9 @@ export function useTransactionForm({ type, transaction, onSuccess, defaultWallet
     categoryId: '',
   });
   
+  // Length of the title the form was filled with, not of what is being typed
+  const [filledTitleLength, setFilledTitleLength] = useState(0);
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState(false);
@@ -69,6 +72,7 @@ export function useTransactionForm({ type, transaction, onSuccess, defaultWallet
         }
       }
       
+      setFilledTitleLength(transaction.description?.length ?? 0);
       setFormData({
         description: transaction.description || '',
         note: transaction.note ?? '',
@@ -98,6 +102,7 @@ export function useTransactionForm({ type, transaction, onSuccess, defaultWallet
 
   // Fill the form from an AI draft; the user still reviews it and taps Save
   const applyDraft = (draft: TransactionDraft) => {
+    setFilledTitleLength(draft.description.length);
     setFormData(prev => ({
       ...prev,
       description: draft.description,
@@ -147,8 +152,8 @@ export function useTransactionForm({ type, transaction, onSuccess, defaultWallet
     try {
       const transactionData = {
         description: formData.description,
-        // A row cached before notes existed has no `note`: sending '' would erase the server's
-        ...(transaction && transaction.note === undefined && !formData.note ? {} : { note: formData.note }),
+        // An update sends the note only if the user changed it: the loaded one may be stale, or unknown (old cache)
+        ...(transaction && formData.note === (transaction.note ?? '') ? {} : { note: formData.note }),
         amount: parseFloat(formData.amount),
         date: formData.date, // Already in ISO format from datetime picker
         walletId: formData.walletId,
@@ -179,6 +184,7 @@ export function useTransactionForm({ type, transaction, onSuccess, defaultWallet
 
   return {
     formData,
+    filledTitleLength,
     updateField,
     applyDraft,
     submitForm,

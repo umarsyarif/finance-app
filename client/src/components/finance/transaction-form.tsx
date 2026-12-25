@@ -72,6 +72,7 @@ export function TransactionForm({
 
   const {
     formData,
+    filledTitleLength,
     updateField,
     applyDraft,
     submitForm,
@@ -114,6 +115,12 @@ export function TransactionForm({
 
   const switchType = (next: TransactionType | 'TRANSFER') => {
     if (next !== type) onDirty?.();
+    // A scan sets the type when it finishes, which would take a transfer form, and its save, away
+    if (next === 'TRANSFER') {
+      scanId.current++;
+      scanAbort.current?.abort();
+      setScanning(false);
+    }
     setType(next);
     changeField('categoryId', '');
   };
@@ -243,7 +250,7 @@ export function TransactionForm({
           onChange={(e) => changeField('description', e.target.value)}
           className="h-[52px] w-full rounded-[20px] border border-border bg-card px-[18px] text-[15px] outline-none placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           placeholder="What was it for?"
-          maxLength={Math.max(100, formData.description.length)} // a longer existing title stays whole
+          maxLength={Math.max(100, filledTitleLength)} // a longer existing title stays whole. Not from the current text: an IME can type past the cap
           required
         />
       </div>
@@ -312,7 +319,7 @@ export function TransactionForm({
         </div>
       </div>
 
-      {noteOpen ? (
+      {noteOpen || formData.note ? (
         <div className="space-y-2">
           <Label htmlFor="note">Note</Label>
           <textarea
@@ -321,11 +328,11 @@ export function TransactionForm({
             rows={3}
             maxLength={1000}
             value={formData.note}
-            onChange={(e) => changeField('note', e.target.value)}
+            onChange={(e) => { setNoteOpen(true); changeField('note', e.target.value); }}
             className="block w-full resize-none rounded-[20px] border border-border bg-card px-[18px] py-3 text-[15px] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           />
         </div>
-      ) : (
+      ) : transaction && transaction.note === undefined ? null : (
         <button type="button" onClick={openNote} className="flex h-11 items-center gap-1.5 rounded-full text-[15px] font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           <Plus className="size-4" /> Add note
         </button>

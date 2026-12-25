@@ -12,7 +12,7 @@ import { DayListSkeleton, Loading } from '@/components/skeletons';
 
 export interface Transaction {
   id: string;
-  description: string; // the title: the API's name for it
+  description: string | null; // the title: the API's name for it
   note?: string | null; // missing on rows cached before notes existed
   date: string;
   amount: number;
@@ -128,7 +128,7 @@ export function TransactionsList({ walletId, month, year, currentDate, onMonthCh
   const searched = useMemo(() => {
     const q = query.trim().toLowerCase();
     return q
-      ? transactions.filter((t) => `${t.description} ${t.note ?? ''} ${t.category?.name ?? ''}`.toLowerCase().includes(q))
+      ? transactions.filter((t) => `${t.description ?? ''} ${t.note ?? ''} ${t.category?.name ?? ''}`.toLowerCase().includes(q))
       : transactions;
   }, [transactions, query]);
   const visible = type === 'ALL' ? searched : searched.filter((t) => t.type === type && !t.transferId);

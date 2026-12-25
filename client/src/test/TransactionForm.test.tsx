@@ -7,6 +7,7 @@ import { toTransaction, type ApiTransaction } from '@/hooks/use-transactions';
 import { queuePendingChange } from '@/hooks/use-offline';
 
 vi.mock('@/lib/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), patch: vi.fn() } }));
+vi.mock('@/lib/image', () => ({ downscaleImage: async () => ({ image: 'x', mimeType: 'image/jpeg' }) }));
 vi.mock('@/hooks/use-offline', async (original) => ({ ...(await original<object>()), queuePendingChange: vi.fn(),
   useOffline: () => ({ isOnline: true, saveOfflineData: vi.fn(), getOfflineData: vi.fn() }),
 }));
@@ -96,13 +97,34 @@ describe('title and note in the form', () => {
     expect(body()).not.toHaveProperty('note');
   });
 
-  it('a note typed on such a row is sent', async () => {
+  it('a row whose note is unknown does not offer Add note', async () => {
     await ready(<TransactionForm transaction={coffee} />);
+    expect(screen.queryByRole('button', { name: 'Add note' })).toBeNull();
+  });
+
+  it.each([null, 'Near Sinchon'])('an edit that leaves the note (%s) alone does not send it', async (loaded) => {
+    await ready(<TransactionForm transaction={{ ...coffee, note: loaded }} />);
+    type('Amount', '100');
+    fireEvent.click(button('Save expense'));
+    await waitFor(() => expect(axios.patch).toHaveBeenCalled());
+    expect(body()).not.toHaveProperty('note');
+  });
+
+  it('a note added on an edit is sent', async () => {
+    await ready(<TransactionForm transaction={{ ...coffee, note: null }} />);
     fireEvent.click(button('Add note'));
     type('Note', 'New');
     fireEvent.click(button('Save expense'));
     await waitFor(() => expect(axios.patch).toHaveBeenCalled());
     expect(body().note).toBe('New');
+  });
+
+  it('a note that arrives while Edit is open shows, and stays open when cleared', async () => {
+    const view = await ready(<TransactionForm transaction={{ ...coffee, note: null }} />);
+    view.rerender(<TransactionForm transaction={{ ...coffee, note: 'From another device' }} />);
+    expect(note()).toHaveValue('From another device');
+    type('Note', '');
+    expect(note()).toBeInTheDocument();
   });
 
   it('a 150-character title is shown whole, can be shortened to 149 and saved', async () => {
@@ -119,6 +141,52 @@ describe('title and note in the form', () => {
   it('a new title stops at 100 characters', async () => {
     await ready(<TransactionForm />);
     expect(title()).toHaveAttribute('maxlength', '100');
+  });
+
+  it('a long title can grow back to its filled length', async () => {
+    await ready(<TransactionForm transaction={{ ...coffee, description: 'x'.repeat(150) }} />);
+    type('Title', 'x'.repeat(140));
+    expect(title()).toHaveAttribute('maxlength', '150');
+  });
+
+  // Browsers do not enforce maxLength while an IME composes (Korean), so the cap must not follow the text
+  it.each([
+    ['new', <TransactionForm />, '100'],
+    ['prefilled', <TransactionForm initialDraft={{ ...draft, description: 'x'.repeat(120) }} />, '120'],
+  ])('the cap of a %s title does not grow with typing', async (_, ui, cap) => {
+    await ready(ui);
+    type('Title', 'y'.repeat(130));
+    expect(title()).toHaveAttribute('maxlength', cap);
+  });
+
+  it('Scan is disabled while a save runs', async () => {
+    await ready(<TransactionForm initialDraft={{ ...draft, description: 'Lunch', categoryId: 'c1' }} />);
+    let answer!: (v: unknown) => void;
+    vi.mocked(axios.post).mockReturnValueOnce(new Promise((r) => { answer = r; }));
+    fireEvent.click(button('Save expense'));
+    expect(button('Scan')).toBeDisabled();
+    await act(async () => answer({}));
+    expect(button('Scan')).toBeEnabled();
+  });
+
+  it('switching to Transfer cancels a running scan', async () => {
+    const onDirty = vi.fn();
+    await ready(<TransactionForm onDirty={onDirty} />);
+    let answer!: (v: unknown) => void;
+    vi.mocked(axios.post).mockReturnValueOnce(new Promise((r) => { answer = r; }));
+    fireEvent.change(screen.getByLabelText('Scan photo'), { target: { files: [new File(['x'], 'receipt.png')] } });
+    await waitFor(() => expect(axios.post).toHaveBeenCalled());
+    fireEvent.click(button('Transfer'));
+    const { signal } = vi.mocked(axios.post).mock.calls[0][2] as { signal: AbortSignal };
+    expect(signal.aborted).toBe(true);
+    onDirty.mockClear();
+    await act(async () => answer({ data: { data: { draft: { ...draft, type: 'INCOME', description: 'Pay' } } } }));
+    expect(button('Transfer')).toHaveAttribute('aria-pressed', 'true');
+    expect(onDirty).not.toHaveBeenCalled();
+    fireEvent.click(button('Expense'));
+    expect(title()).toHaveValue('');
+    expect(button('Scan')).toBeEnabled();
+    expect(screen.queryByText('Reading photo…')).toBeNull();
   });
 
   it('an offline save queues the note with the transaction', async () => {
@@ -175,6 +243,14 @@ describe('title and note in the list', () => {
     render(<TransactionRow transaction={untitled} onClick={vi.fn()} />);
     expect(screen.getByText('Food', { selector: '.font-semibold' })).toBeInTheDocument();
     expect(screen.queryByText(/secret/)).toBeNull();
+  });
+
+  it('searching "null" does not match an untitled row', async () => {
+    vi.mocked(axios.get).mockResolvedValue({ data: { data: { transactions: [{ ...api, description: null, note: null }], pagination: { total: 1 } } } });
+    render(<TransactionsList month={3} year={2026} currentDate={new Date(date)} onMonthChange={vi.fn()} />);
+    await screen.findByText('Food', { selector: '.font-semibold' });
+    type('Search this month', 'null');
+    expect(screen.getByText('Nothing matches.')).toBeInTheDocument();
   });
 
   it('search matches title, note and category', async () => {

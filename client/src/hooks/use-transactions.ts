@@ -10,7 +10,7 @@ export interface ApiTransaction {
   walletId: string;
   categoryId: string;
   amount: number;
-  description: string;
+  description: string | null;
   note?: string | null;
   date: string;
   createdAt: string;

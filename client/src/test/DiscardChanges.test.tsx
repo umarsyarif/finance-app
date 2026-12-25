@@ -207,6 +207,7 @@ it('a failed save keeps the sheet open with the typed values, and closing still 
   fireEvent.click(button('Save expense'));
   expect(await screen.findByRole('alert')).toHaveTextContent('Failed to submit transaction');
   log.mockRestore();
+  await act(async () => {}); // the sheet hears "no longer saving" in an effect, after the alert shows
   expect(screen.getByLabelText('Title')).toHaveValue('Lunch');
   expect(screen.getByLabelText('Amount')).toHaveValue(100);
   close();
