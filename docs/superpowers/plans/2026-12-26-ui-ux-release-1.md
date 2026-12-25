@@ -63,16 +63,16 @@
 
 **Interfaces:** Produces the owner's go/no-go and, if tuned, final values for the durations and spring response used in Tasks 5 and 6.
 
-- [ ] **Step 1: Create the worktree** and install as in Global Constraints. Check `git status --short` is empty.
-- [ ] **Step 2: Write `trial/index.html`**, one self-contained file without a framework:
+- [x] **Step 1: Create the worktree** and install as in Global Constraints. Check `git status --short` is empty.
+- [x] **Step 2: Write `trial/index.html`**, one self-contained file without a framework:
   - `apple-mobile-web-app-capable` meta, so it opens as a Home Screen app.
   - A scrolling list of 40 rows. A tap calls `history.pushState` and slides a detail page in with `startViewTransition`. Its Back button calls `history.back()` with the reverse transition. A `popstate` that did not come from that button swaps the page with no transition.
   - An "Open sheet" button on both pages. The sheet pushes its own history entry, holds a text field and 30 lines of content, follows the finger, and uses the formulas in Task 6. `popstate` closes it instantly.
-- [ ] **Step 3: Serve it on the local network**
+- [x] **Step 3: Serve it on the local network**
 
 Run: `python3 -m http.server 8091 --directory trial`, then give the owner `http://<Mac LAN address>:8091` (address from `ipconfig getifaddr en0`).
 
-- [ ] **Step 4: The owner checks on the iPhone, opened from the Home Screen**
+- [x] **Step 4: The owner checks on the iPhone, opened from the Home Screen**
   1. Tap a row, tap Back: slides in, slides out.
   2. Edge swipe back from the detail page: one animation, no flicker.
   3. Edge swipe with the sheet open: the sheet closes, the page stays, no flicker.
@@ -80,7 +80,9 @@ Run: `python3 -m http.server 8091 --directory trial`, then give the owner `http:
 
 **STOP here until the owner answers.** If 2 or 3 animates twice or flickers, do not start Task 2; choose the approach again with the owner.
 
-- [ ] **Step 5: Clean up.** Record the result and any tuned values under this task, stop the server, delete `trial/`.
+- [x] **Step 5: Clean up.** Record the result and any tuned values under this task, stop the server, delete `trial/`.
+
+**Result (2026-12-26):** all four checks work on the owner's iPhone. No values were tuned: 350ms, `cubic-bezier(0.32, 0.72, 0, 1)`, spring response 0.35s and flick projection 0.499 stand.
 
 ---
 
