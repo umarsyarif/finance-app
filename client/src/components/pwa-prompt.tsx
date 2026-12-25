@@ -145,10 +145,10 @@ export function PWAPrompt() {
         </Card>
       )}
 
-      {/* Offline Indicator */}
+      {/* Offline Indicator: between Back and Edit of a pushed page, and never in the way of a tap */}
       {!isOnline && (
-        <div className="fixed top-4 right-4 z-50">
-          <Card className="bg-orange-50 border-orange-200">
+        <div className="pointer-events-none fixed inset-x-0 top-2 z-50 flex justify-center">
+          <Card className="bg-orange-50 border-orange-200 py-0">
             <CardContent className="flex items-center gap-2 p-3">
               <WifiOff className="h-4 w-4 text-orange-600" />
               <span className="text-xs text-orange-800">Offline</span>
@@ -159,8 +159,8 @@ export function PWAPrompt() {
 
       {/* Online Indicator (brief) */}
       {showOnlineIndicator && (
-        <div className="fixed top-4 right-4 z-50 animate-fade-in">
-          <Card className="border-0 bg-card shadow-resting">
+        <div className="pointer-events-none fixed inset-x-0 top-2 z-50 flex justify-center animate-fade-in">
+          <Card className="border-0 bg-card py-0 shadow-resting">
             <CardContent className="flex items-center gap-2 p-3">
               <Wifi className="h-4 w-4 text-income" />
               <span className="text-xs text-income">Online</span>

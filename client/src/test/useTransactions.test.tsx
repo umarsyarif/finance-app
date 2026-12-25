@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import axios from '@/lib/axios';
-import { useTransactions } from '@/hooks/use-transactions';
+import { deletedIds, useTransactions } from '@/hooks/use-transactions';
 
 vi.mock('@/lib/axios', () => ({
   default: { get: vi.fn() },
@@ -99,8 +99,26 @@ describe('useTransactions', () => {
     };
 
     beforeEach(() => {
+      deletedIds.clear();
       server = names(1, 25);
       vi.mocked(axios.get).mockImplementation(async (url) => answer(url) as never);
+    });
+    it('leaves out a deleted row before its refresh is answered, and without a connection', async () => {
+      const { result, rerender } = render();
+      await waitFor(() => expect(result.current.transactions).toHaveLength(10));
+      const release = holdNext();
+      deletedIds.add('t3');
+      server.splice(2, 1);
+      rerender({ k: 1, month: 10 });
+      expect(ids(result)).toEqual(names(1, 10).filter((id) => id !== 't3'));
+      await release();
+      expect(ids(result)).toEqual(names(1, 11).filter((id) => id !== 't3'));
+
+      deletedIds.add('t5');
+      failNext();
+      const other = render(); // reads what was cached before the delete
+      await waitFor(() => expect(other.result.current.transactions).toHaveLength(9));
+      expect(ids(other.result)).not.toContain('t5');
     });
     // The hook logs a failed fetch
     const failNext = () => {

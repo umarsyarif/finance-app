@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import axios from '@/lib/axios';
 import { Transaction } from '@/components/finance/transactions-list';
 import { useOffline } from '@/hooks/use-offline';
@@ -33,6 +33,9 @@ export interface ApiTransaction {
   transferId: string | null;
   transfer: Transaction['transfer'];
 }
+
+// Deleted since the app opened. Lists leave these out at once, without waiting for their refresh (or a connection).
+export const deletedIds = new Set<string>();
 
 const MAX_LIMIT = 1000; // the server's largest page
 
@@ -197,8 +200,14 @@ export function useTransactions(options: UseTransactionsOptions = {}): UseTransa
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cacheKey, refreshKey, enabled]);
 
+  const shownTransactions = useMemo(
+    () => transactions.filter((t) => !deletedIds.has(t.id)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refreshKey: a delete changes it
+    [transactions, refreshKey],
+  );
+
   return {
-    transactions,
+    transactions: shownTransactions,
     // Also true in the render where the query just changed, before its request starts
     loading: loading || shown.current.query !== cacheKey,
     error,

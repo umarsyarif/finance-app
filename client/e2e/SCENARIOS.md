@@ -40,15 +40,23 @@ regression suite `app.e2e.ts`.
 ## Transactions (`transactions.e2e.ts`)
 | ID | Scenario | Expected |
 |---|---|---|
-| T1 | Open a row | Details modal shows amount, title, category, wallet, date in local time |
-| T2 | Details modal contains no placeholder/debug text | Only real transaction data |
-| T3 | Edit amount and title | List and wallet balance update; persisted |
+| T1 | Open a row | Its own page `/transactions/<id>` shows amount, title, category, wallet, date in local time |
+| T2 | The page contains no placeholder/debug text | Only real transaction data |
+| T3 | Edit amount and title | The page, the list and the wallet card update; persisted |
 | T4 | Edit category from expense to income category | Balance moves accordingly |
-| T5 | Delete with confirmation | Row gone, balance restored |
-| T6 | Cancel delete | Row stays |
+| T5 | Delete with confirmation | Back on the list; row gone, balance restored |
+| T6 | Cancel delete | The page and the row stay |
 | T7 | Navigate to previous / next / future month | Correct month label; empty state for months with no data |
 | T8 | Month view only lists that month's rows | No rows from adjacent months |
 | T9 | Add with a note, then search a word only the note contains | The row is found; the note is not shown in the row |
+| T10 | Last month with 120 rows, "Load more", a search, a filter, scrolled down: open a row, then our Back and the browser's | Month, search, filter, loaded rows and scroll are unchanged; focus is on the row |
+| T11 | Reload on the page, then Back | Transactions |
+| T12 | Open an existing id directly, an unknown one, and one that is not a UUID | The first is shown; the others say "This transaction no longer exists", with only Back, which works |
+| T13 | From the T10 list, edit the title, then Back | The new title at the same scroll position; the list never showed a skeleton, lost a row or moved |
+| T14 | Delete while the refresh of the list is slow; Forward; Back twice | The row is gone at once; the list is asked for once, the transaction not again; Forward says that it no longer exists; it had gone back once |
+| T15 | Open a Latest row on Home with Enter, then Back with the keyboard | The page is named after the transaction and has focus; Back returns focus to the row |
+| T16 | On the page: Edit, change the title, Back with each answer; then Back during a slow save | The question and the ignored Back work as on other pages, and the page stays; the next Back leaves it |
+| T17 | Offline: open a row of the list, Edit, Delete; then online again | The row is shown; Edit and Delete say that they failed; the page picks up a change made elsewhere |
 
 ## Wallets & categories (`wallets.e2e.ts`)
 | ID | Scenario | Expected |
@@ -126,8 +134,8 @@ regression suite `app.e2e.ts`.
 |---|---|---|
 | TR1 | KRW → IDR through the sheet | Both balances update; each wallet lists its side; stats unchanged |
 | TR2 | Same-currency transfer | Only one amount field; both balances update |
-| TR3 | Edit from the details sheet | Both sides show the new amounts; balances follow |
-| TR4 | Delete from the details sheet | Both rows gone; balances restored |
+| TR3 | Edit from its page, opened from either side | Both sides show the same From, To and new amounts; balances follow |
+| TR4 | Delete from its page | Both rows gone; balances restored |
 | TR5 | Income/Expense filter chips | Transfer rows hidden; shown under All |
 
 ## Assets (`assets.e2e.ts`)

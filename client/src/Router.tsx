@@ -10,6 +10,7 @@ import Profile from './pages/Profile';
 import Assets from './pages/Assets';
 import Bills from './pages/Bills';
 import Notifications from './pages/Notifications';
+import TransactionDetail from './pages/TransactionDetail';
 import { useAuth } from '@/contexts/auth.context';
 
 const ProtectedRoutes = ({ children }: { children: React.ReactNode }) => {
@@ -33,6 +34,7 @@ const tabs = (
 // Pages that open over a tab page. Their paths must also be listed in parentOf (use-app-navigate.ts)
 const pushed = (
     <>
+        <Route path="transactions/:id" element={<TransactionDetail />} />
         <Route path="wallets" element={<Wallets />} />
         <Route path="bills" element={<Bills />} />
         <Route path="notifications" element={<Notifications />} />

@@ -6,7 +6,7 @@
  * cookies and token refresh, browser timezone, offline mode, double taps,
  * data left behind across users.
  */
-import { test, expect, signUp, api, seedWallet, seedCategory, seedTx, txCount, prevMonth, logOutViaUi, row, openAddSheet, fillTransaction, saveButton, thisMonth, monthLabel } from './helpers';
+import { test, expect, signUp, api, seedWallet, seedCategory, seedTx, txCount, prevMonth, logOutViaUi, row, pushedPage, openAddSheet, fillTransaction, saveButton, thisMonth, monthLabel } from './helpers';
 
 test('stays signed in after the access token cookie expires', async ({ page, context }) => {
   await signUp(page, 'refresh');
@@ -45,7 +45,7 @@ test('saving an edit without changes keeps the date, time and amount', async ({ 
   await page.goto('/transactions');
 
   await row(page, 'edit-me').click();
-  await page.getByRole('button', { name: 'Edit' }).click();
+  await pushedPage(page).getByRole('button', { name: 'Edit' }).click();
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('button', { name: 'Save changes' })).toBeHidden();
 

@@ -1,10 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
 import { ArrowLeftRight, Search } from 'lucide-react';
-import { TransactionDetailsModal } from './transaction-details-modal';
 import { FilterChips } from './filter-chips';
 import { MonthSwitcher } from './month-switcher';
 import { PillButton } from '@/components/page-header';
 import { cn } from '@/lib/utils';
+import { useAppNavigate } from '@/hooks/use-app-navigate';
 import { useTransactions } from '@/hooks/use-transactions';
 import { formatAmount } from '@/lib/format-utils';
 import { CategoryIcon } from './category-icon';
@@ -111,17 +111,16 @@ interface TransactionsListProps {
   onMonthChange: (date: Date) => void;
   limit?: number;
   refreshKey?: number;
-  onTransactionChange?: () => void;
 }
 
 // The Transactions page body: month switcher, search, type chips, rows grouped by day
-export function TransactionsList({ walletId, month, year, currentDate, onMonthChange, limit = 100, refreshKey, onTransactionChange }: TransactionsListProps) {
+export function TransactionsList({ walletId, month, year, currentDate, onMonthChange, limit = 100, refreshKey }: TransactionsListProps) {
+  const { go } = useAppNavigate();
   const { transactions, loading, error, refetch, loadMore, loadingMore, hasMore } = useTransactions({ limit, month, year, refreshKey, walletId });
   // A refresh keeps the list on screen; another wallet or month is different data, so it gets the skeleton
   const listKey = `${walletId}-${year}-${month}`;
   const shownKey = useRef<string | null>(null);
   if (!loading) shownKey.current = error && transactions.length === 0 ? null : listKey; // after an error, Try again shows it too
-  const [selected, setSelected] = useState<Transaction | null>(null);
   const [query, setQuery] = useState('');
   const [type, setType] = useState<TypeFilter>('ALL');
 
@@ -142,12 +141,6 @@ export function TransactionsList({ walletId, month, year, currentDate, onMonthCh
     }
     return [...groups.entries()];
   }, [visible]);
-
-  const changed = () => {
-    setSelected(null);
-    refetch();
-    onTransactionChange?.();
-  };
 
   const dayLabel = (key: string) => {
     const d = new Date(key);
@@ -197,7 +190,7 @@ export function TransactionsList({ walletId, month, year, currentDate, onMonthCh
                 <span className="normal-case tracking-normal">{rows.length} {rows.length === 1 ? 'transaction' : 'transactions'}</span>
               </div>
               <RowsCard>
-                {rows.map((t) => <TransactionRow key={t.id} transaction={t} onClick={() => setSelected(t)} />)}
+                {rows.map((t) => <TransactionRow key={t.id} transaction={t} onClick={() => go(`/transactions/${t.id}`, { transaction: t })} />)}
               </RowsCard>
             </section>
           ))}
@@ -208,16 +201,6 @@ export function TransactionsList({ walletId, month, year, currentDate, onMonthCh
           )}
           {error && <p className="text-center text-sm text-muted-foreground">{error}</p>}
         </div>
-      )}
-
-      {selected && (
-        <TransactionDetailsModal
-          transaction={selected}
-          isOpen={!!selected}
-          onClose={() => setSelected(null)}
-          onUpdate={changed}
-          onDelete={changed}
-        />
       )}
     </div>
   );

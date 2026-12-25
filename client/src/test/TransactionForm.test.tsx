@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import axios from '@/lib/axios';
 import { TransactionForm } from '@/components/finance/transaction-form';
 import { TransactionRow, TransactionsList, transactionTitle, type Transaction } from '@/components/finance/transactions-list';
@@ -247,7 +248,7 @@ describe('title and note in the list', () => {
 
   it('searching "null" does not match an untitled row', async () => {
     vi.mocked(axios.get).mockResolvedValue({ data: { data: { transactions: [{ ...api, description: null, note: null }], pagination: { total: 1 } } } });
-    render(<TransactionsList month={3} year={2026} currentDate={new Date(date)} onMonthChange={vi.fn()} />);
+    render(<TransactionsList month={3} year={2026} currentDate={new Date(date)} onMonthChange={vi.fn()} />, { wrapper: MemoryRouter });
     await screen.findByText('Food', { selector: '.font-semibold' });
     type('Search this month', 'null');
     expect(screen.getByText('Nothing matches.')).toBeInTheDocument();
@@ -255,7 +256,7 @@ describe('title and note in the list', () => {
 
   it('search matches title, note and category', async () => {
     vi.mocked(axios.get).mockResolvedValue({ data: { data: { transactions: [api], pagination: { total: 1 } } } });
-    render(<TransactionsList month={3} year={2026} currentDate={new Date(date)} onMonthChange={vi.fn()} />);
+    render(<TransactionsList month={3} year={2026} currentDate={new Date(date)} onMonthChange={vi.fn()} />, { wrapper: MemoryRouter });
     await screen.findByText('Kimbap');
     for (const q of ['kimb', 'sinchon', 'food']) {
       type('Search this month', q);

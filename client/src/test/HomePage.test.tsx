@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import Dashboard from '@/pages/Dashboard';
 
 const txOpts = vi.fn();
@@ -59,6 +59,18 @@ describe('Home', () => {
     expect(statsOpts).toHaveBeenLastCalledWith(expect.objectContaining({ walletIds: ['i1', 'i2'], enabled: true }));
     expect(screen.getByText('Rp 4,000')).toBeInTheDocument();
     expect(screen.getByText(/2 wallets/)).toBeInTheDocument();
+  });
+
+  it('a Latest row opens the transaction\'s page and hands it the row', () => {
+    wallets = mixed;
+    const lunch = { id: 't1', description: 'Lunch', amount: 1000, type: 'EXPENSE', date: '2026-10-01T03:00:00.000Z', walletId: 'i1', categoryId: 'c1' };
+    txState = { transactions: [lunch] };
+    let at!: ReturnType<typeof useLocation>;
+    const Probe = () => { at = useLocation(); return null; };
+    render(<MemoryRouter><Dashboard /><Probe /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: /Lunch/ }));
+    expect(at.pathname).toBe('/transactions/t1');
+    expect(at.state).toMatchObject({ background: { pathname: '/' }, transaction: lunch });
   });
 
   it('hides leftover Summary figures while stats load', () => {

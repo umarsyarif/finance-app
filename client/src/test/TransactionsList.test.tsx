@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, fireEvent } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import axios from '@/lib/axios';
 import { TransactionsList } from '@/components/finance/transactions-list';
 
@@ -31,8 +32,18 @@ beforeEach(() => {
 afterEach(() => vi.mocked(console.error).mockRestore());
 
 describe('TransactionsList', () => {
+  it('a row is a button that opens the transaction\'s page and hands it the row', async () => {
+    let at!: ReturnType<typeof useLocation>;
+    const Probe = () => { at = useLocation(); return null; };
+    render(<MemoryRouter initialEntries={['/transactions']}>{list(0)}<Probe /></MemoryRouter>);
+    await answers[0].resolve([row]);
+    fireEvent.click(screen.getByRole('button', { name: /Lunch/ }));
+    expect(at.pathname).toBe('/transactions/t1');
+    expect(at.state).toMatchObject({ background: { pathname: '/transactions' }, transaction: { id: 't1', description: 'Lunch', type: 'EXPENSE' } });
+  });
+
   it('an empty month stays as it is during a refresh', async () => {
-    const { rerender } = render(list(0));
+    const { rerender } = render(list(0), { wrapper: MemoryRouter });
     expect(loading()).toBeInTheDocument();
     await answers[0].resolve([]);
     expect(screen.getByText('No transactions this month.')).toBeInTheDocument();
@@ -43,7 +54,7 @@ describe('TransactionsList', () => {
   });
 
   it('another month gets the skeleton, not the old rows or "No transactions"', async () => {
-    const { rerender } = render(list(0));
+    const { rerender } = render(list(0), { wrapper: MemoryRouter });
     await answers[0].resolve([row]);
     expect(screen.getByText('Lunch')).toBeInTheDocument();
     rerender(list(0, 9));
@@ -56,7 +67,7 @@ describe('TransactionsList', () => {
   });
 
   it('Try again shows the skeleton, after a failed first load and a failed refresh of an empty month', async () => {
-    const { rerender } = render(list(0));
+    const { rerender } = render(list(0), { wrapper: MemoryRouter });
     await answers[0].fail();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(loading()).toBeInTheDocument();

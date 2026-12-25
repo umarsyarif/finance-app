@@ -1,6 +1,6 @@
 // Scenarios TR1–TR5 (see SCENARIOS.md)
 import { type Page } from '@playwright/test';
-import { test, expect, signUp, seedWallet, seedCategory, seedTx, walletBalance, api, card, openAddSheet, row, thisMonth } from './helpers';
+import { test, expect, signUp, seedWallet, seedCategory, seedTx, walletBalance, api, card, openAddSheet, row, listRow, pushedPage, backButton, thisMonth } from './helpers';
 
 const sheet = (page: Page) => page.getByRole('dialog').first();
 
@@ -66,23 +66,37 @@ async function seedTransfer(page: Page) {
   return { krw, idr };
 }
 
-test('TR3 edit a transfer from the details sheet', async ({ page }) => {
+test('TR3 edit a transfer from its page, opened from either side', async ({ page }) => {
   await signUp(page, 'tr3');
   const { krw, idr } = await seedTransfer(page);
   await page.goto('/transactions');
 
   await row(page, 'Transfer to Rupiah').click();
-  await page.getByRole('button', { name: 'Edit' }).click();
+  const details = pushedPage(page);
+  await expect(details.getByText('Won · ₩100,000')).toBeVisible();
+  await expect(details.getByText('Rupiah · Rp 1,150,000')).toBeVisible();
+  await details.getByRole('button', { name: 'Edit' }).click();
   await sheet(page).getByLabel('Amount', { exact: true }).fill('200000');
   await sheet(page).getByLabel('Received (IDR)').fill('2300000');
   await sheet(page).getByRole('button', { name: 'Save transfer' }).click();
   await expect(sheet(page)).toBeHidden();
 
+  await expect(details.getByText('Won · ₩200,000')).toBeVisible();
   expect(await walletBalance(page, krw)).toBe(800_000);
   expect(await walletBalance(page, idr)).toBe(2_300_000);
+
+  await backButton(page).click();
+  await card(page, 'Rupiah').scrollIntoViewIfNeeded();
+  await row(page, 'Transfer from Won').click();
+  await expect(details.getByText('+Rp 2,300,000')).toBeVisible();
+  await expect(details.getByText('Won · ₩200,000')).toBeVisible();
+  await expect(details.getByText('Rupiah · Rp 2,300,000')).toBeVisible();
+  await details.getByRole('button', { name: 'Edit' }).click();
+  await expect(sheet(page).getByRole('combobox', { name: 'From wallet' })).toHaveText('Won');
+  await expect(sheet(page).getByLabel('Received (IDR)')).toHaveValue('2300000');
 });
 
-test('TR4 delete a transfer from the details sheet', async ({ page }) => {
+test('TR4 delete a transfer from its page', async ({ page }) => {
   await signUp(page, 'tr4');
   const { krw, idr } = await seedTransfer(page);
   await page.goto('/transactions');
@@ -92,10 +106,11 @@ test('TR4 delete a transfer from the details sheet', async ({ page }) => {
   await card(page, 'Won').scrollIntoViewIfNeeded();
 
   await row(page, 'Transfer to Rupiah').click();
-  await page.getByRole('button', { name: 'Delete' }).click();
+  await pushedPage(page).getByRole('button', { name: 'Delete transfer' }).click();
   await page.getByRole('alertdialog', { name: 'Delete transfer?' }).getByRole('button', { name: 'Delete' }).click();
 
-  await expect(row(page, 'Transfer to Rupiah')).toHaveCount(0);
+  await expect(pushedPage(page)).toHaveCount(0);
+  await expect(listRow(page, 'Transfer to Rupiah')).toHaveCount(0);
   await card(page, 'Rupiah').scrollIntoViewIfNeeded();
   await expect(page.getByText('No transactions this month.')).toBeVisible();
   await expect(row(page, 'Transfer from Won')).toHaveCount(0);

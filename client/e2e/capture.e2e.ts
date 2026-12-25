@@ -1,5 +1,5 @@
 // Scenarios C1–C4 (see SCENARIOS.md)
-import { test, expect, signUp, API, seedWallet, seedCategory, txCount, openAddSheet, saveButton, row } from './helpers';
+import { test, expect, signUp, API, seedWallet, seedCategory, txCount, openAddSheet, saveButton, row, pushedPage } from './helpers';
 
 test('C1 generate, use and revoke the Shortcut token', async ({ page }) => {
   await signUp(page, 'c1');
@@ -116,7 +116,7 @@ test('C4 editing a transaction has no Scan photo option', async ({ page }) => {
   await page.request.post(`${API}/api/transactions`, { data: { walletId: wallet, categoryId: food, amount: 1000, description: 'edit-me', date: new Date().toISOString() } });
   await page.goto('/transactions');
   await row(page, 'edit-me').click();
-  await page.getByRole('button', { name: 'Edit' }).click();
+  await pushedPage(page).getByRole('button', { name: 'Edit' }).click();
   await expect(page.getByRole('dialog', { name: 'Edit transaction' }).getByLabel('Scan photo')).toHaveCount(0);
 });
 

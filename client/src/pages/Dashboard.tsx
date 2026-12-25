@@ -2,8 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { WalletCards } from '@/components/finance/wallet-cards';
-import { RowsCard, TransactionRow, type Transaction } from '@/components/finance/transactions-list';
-import { TransactionDetailsModal } from '@/components/finance/transaction-details-modal';
+import { RowsCard, TransactionRow } from '@/components/finance/transactions-list';
 import { MonthSwitcher } from '@/components/finance/month-switcher';
 import { CurrencyToggle } from '@/components/finance/currency-toggle';
 import { CurrencySummary } from '@/components/finance/currency-summary';
@@ -24,7 +23,7 @@ const LATEST = 5;
 // Home: one currency at a time (toggle), its wallets, newest activity, and the chosen month's summary
 export default function Dashboard() {
   const { go } = useAppNavigate();
-  const { selectedWalletId, setSelectedWalletId, selectedCurrency, setSelectedCurrency, dataVersion, notifyDataChanged } = useAppShell();
+  const { selectedWalletId, setSelectedWalletId, selectedCurrency, setSelectedCurrency, dataVersion } = useAppShell();
   const { wallets, loading: walletsLoading, error: walletsError, refetch } = useWallets(dataVersion);
   // Notification deep link: ?month=yyyy-mm opens that month, then the param goes away
   const [searchParams, setSearchParams] = useSearchParams();
@@ -39,7 +38,6 @@ export default function Dashboard() {
     setSearchParams(next, { replace: true });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monthParam]);
-  const [selected, setSelected] = useState<Transaction | null>(null);
 
   const currency = resolveCurrency(wallets, selectedCurrency);
   const inCurrency = wallets.filter((w) => w.currency === currency);
@@ -76,10 +74,6 @@ export default function Dashboard() {
   };
   // Open a wallet of Home's currency: keep the shell's selection if it is one, else that currency's default
   const seeAll = () => openWallet(walletIds.includes(selectedWalletId ?? '') ? selectedWalletId! : resolveWalletId(inCurrency)!);
-  const changed = () => {
-    setSelected(null);
-    notifyDataChanged();
-  };
 
   return (
     <>
@@ -119,7 +113,7 @@ export default function Dashboard() {
               <p className="rounded-[24px] bg-card p-6 text-center text-muted-foreground shadow-resting">No transactions yet. Tap + to add one.</p>
             ) : (
               <RowsCard>
-                {latest.map((t) => <TransactionRow key={t.id} transaction={t} showDate onClick={() => setSelected(t)} />)}
+                {latest.map((t) => <TransactionRow key={t.id} transaction={t} showDate onClick={() => go(`/transactions/${t.id}`, { transaction: t })} />)}
               </RowsCard>
             )}
             <PillButton className="w-full justify-center" onClick={seeAll}>
@@ -139,10 +133,6 @@ export default function Dashboard() {
             </>
           )}
         </div>
-      )}
-
-      {selected && (
-        <TransactionDetailsModal transaction={selected} isOpen={!!selected} onClose={() => setSelected(null)} onUpdate={changed} onDelete={changed} />
       )}
     </>
   );

@@ -1,6 +1,6 @@
-// Scenarios T1–T9 (see SCENARIOS.md)
+// Scenarios T1–T17 (see SCENARIOS.md)
 import { type Page } from '@playwright/test';
-import { test, expect, signUp, seedWallet, seedCategory, seedTx, walletBalance, prevMonth, nextMonth, thisMonth, row, fillTransaction, saveButton, openAddSheet } from './helpers';
+import { test, expect, api, signUp, seedWallet, seedCategory, seedTx, walletBalance, prevMonth, nextMonth, thisMonth, row, listRow, pushedPage as details, backButton, card, fillTransaction, saveButton, openAddSheet } from './helpers';
 
 const monthLabel = (offset: number) => {
   const now = new Date();
@@ -17,22 +17,22 @@ async function setup(page: Page, tag: string) {
   return { wallet, food, refund, tx };
 }
 
-const details = (page: Page) => page.getByRole('dialog', { name: 'Transaction details' });
 const editSheet = (page: Page) => page.getByRole('dialog', { name: 'Edit transaction' });
 
-test('T1 details modal shows amount, description, category, wallet and local time', async ({ page }) => {
+test('T1 a row opens its page, which shows amount, description, category, wallet and local time', async ({ page }) => {
   await setup(page, 't1');
   await row(page, 'Lunch').click();
 
-  const modal = details(page);
-  await expect(modal.getByText('-₩12,000')).toBeVisible();
-  await expect(modal.getByText('Lunch', { exact: true })).toBeVisible();
-  await expect(modal.getByText('Food', { exact: true })).toBeVisible();
-  await expect(modal.getByText('Daily', { exact: true })).toBeVisible();
-  await expect(modal.getByText(/13[.:]00/)).toBeVisible();
+  const shown = details(page);
+  await expect(page).toHaveURL(/\/transactions\/[0-9a-f-]{36}$/);
+  await expect(shown.getByText('-₩12,000')).toBeVisible();
+  await expect(shown.getByRole('heading', { name: 'Lunch' })).toBeVisible();
+  await expect(shown.getByText('Food', { exact: true })).toBeVisible();
+  await expect(shown.getByText('Daily', { exact: true })).toBeVisible();
+  await expect(shown.getByText(/13[.:]00/)).toBeVisible();
 });
 
-test('T2 details modal contains no placeholder text', async ({ page }) => {
+test('T2 the page contains no placeholder text', async ({ page }) => {
   await setup(page, 't2');
   await row(page, 'Lunch').click();
 
@@ -49,9 +49,13 @@ test('T3 edit amount and title updates list and balance', async ({ page }) => {
   await fillTransaction(sheet, { title: 'Dinner', amount: '15000' });
   await saveButton(sheet).click();
 
+  await expect(details(page).getByRole('heading', { name: 'Dinner' })).toBeVisible();
+  await expect(details(page).getByText('-₩15,000')).toBeVisible();
+  await backButton(page).click();
+  await expect(details(page)).toHaveCount(0);
   await expect(row(page, 'Dinner')).toBeVisible();
-  await expect(row(page, 'Lunch')).toBeHidden();
-  await expect(page.getByText('Lunch', { exact: true })).toHaveCount(0); // no stale details modal
+  await expect(row(page, 'Lunch')).toHaveCount(0);
+  await expect(card(page, 'Daily')).toContainText('₩85,000');
   expect(await walletBalance(page, wallet)).toBe(85000);
 });
 
@@ -64,28 +68,32 @@ test('T4 switching to an income category moves the balance', async ({ page }) =>
   await fillTransaction(sheet, { type: 'Income', category: 'Refund' });
   await saveButton(sheet).click();
 
-  await expect(page.getByText('+₩12,000')).toBeVisible();
+  await expect(details(page).getByText('+₩12,000')).toBeVisible();
   expect(await walletBalance(page, wallet)).toBe(112000);
 });
 
 test('T5 delete with confirmation removes the row and restores the balance', async ({ page }) => {
   const { wallet } = await setup(page, 't5');
   await row(page, 'Lunch').click();
-  await details(page).getByRole('button', { name: 'Delete' }).click();
+  await details(page).getByRole('button', { name: 'Delete transaction' }).click();
   await page.getByRole('alertdialog', { name: 'Delete transaction?' }).getByRole('button', { name: 'Delete' }).click();
 
-  await expect(row(page, 'Lunch')).toBeHidden();
+  await expect(details(page)).toHaveCount(0);
+  await expect(row(page, 'Lunch')).toHaveCount(0);
   await expect(page.getByText('No transactions this month.')).toBeVisible();
-  await expect(details(page)).toBeHidden(); // no popup left showing the deleted transaction
+  await expect(card(page, 'Daily')).toContainText('₩100,000');
   expect(await walletBalance(page, wallet)).toBe(100000);
 });
 
 test('T6 cancelling delete keeps the row', async ({ page }) => {
   const { wallet } = await setup(page, 't6');
   await row(page, 'Lunch').click();
-  await details(page).getByRole('button', { name: 'Delete' }).click();
+  await details(page).getByRole('button', { name: 'Delete transaction' }).click();
   await page.getByRole('alertdialog', { name: 'Delete transaction?' }).getByRole('button', { name: 'Cancel' }).click();
 
+  await expect(details(page).getByRole('heading', { name: 'Lunch' })).toBeVisible();
+  await backButton(page).click();
+  await expect(details(page)).toHaveCount(0);
   await expect(row(page, 'Lunch')).toBeVisible();
   expect(await walletBalance(page, wallet)).toBe(88000);
 });
@@ -132,4 +140,227 @@ test('T9 a note typed when adding is found by search and not shown in the row', 
   await page.getByRole('searchbox', { name: 'Search this month' }).fill('sinchon');
   await expect(row(page, 'Kimbap')).toBeVisible();
   await expect(row(page, 'Lunch')).toHaveCount(0);
+});
+
+const scroller = (page: Page) => page.getByTestId('app-scroll');
+const slideOver = (page: Page) => expect(page.locator('html[data-nav], html[data-tap-guard]')).toHaveCount(0);
+
+// Last month with 120 rows (a page is 100), the second page loaded, a search and a filter, scrolled to a row of page two
+async function busyList(page: Page, tag: string) {
+  await signUp(page, tag);
+  const wallet = await seedWallet(page, 'KRW', 100000, 'Daily');
+  const food = await seedCategory(page, 'EXPENSE', 'Food');
+  const refund = await seedCategory(page, 'INCOME', 'Refund');
+  const now = new Date();
+  for (let i = 0; i < 120; i++) { // bulk-0 is the newest
+    const date = new Date(now.getFullYear(), now.getMonth() - 1, 20, 12, -i).toISOString();
+    await seedTx(page, wallet, i % 10 === 5 ? refund : food, i % 10 === 6 ? `other-${i}` : `bulk-${i}`, date, 100 + i);
+  }
+  await page.goto('/transactions');
+  await prevMonth(page);
+  await page.getByRole('button', { name: 'Load more' }).click();
+  await expect(listRow(page, 'bulk-119')).toBeAttached();
+  await page.getByRole('searchbox', { name: 'Search this month' }).fill('bulk');
+  await page.getByRole('radio', { name: /Expense/ }).click();
+  await page.evaluate(() => document.fonts.ready.then(() => {}));
+  await listRow(page, 'bulk-112').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const state = async () => ({
+    month: await page.getByText(monthLabel(-1)).count(),
+    search: await page.locator('input[type="search"]').inputValue(),
+    filter: await scroller(page).locator('[role="radio"][aria-checked="true"]').textContent(),
+    rows: await scroller(page).getByText(/^bulk-\w+$/).count(),
+    scroll: await scroller(page).evaluate((el) => el.scrollTop),
+  });
+  const before = await state();
+  expect(before).toMatchObject({ month: 1, search: 'bulk', filter: expect.stringContaining('Expense'), rows: 96 });
+  expect(before.scroll).toBeGreaterThan(1000);
+  return { state, before };
+}
+
+test('T10 Back from a transaction shows the list as it was: month, search, filter, loaded rows and scroll', async ({ page }) => {
+  test.slow();
+  const { state, before } = await busyList(page, 't10');
+  for (const back of [() => backButton(page).click(), () => page.goBack()]) {
+    await listRow(page, 'bulk-112').click();
+    await expect(details(page).getByRole('heading', { name: 'bulk-112' })).toBeVisible();
+    await slideOver(page);
+    await back();
+    await expect(details(page)).toHaveCount(0);
+    await slideOver(page);
+    expect(await state()).toEqual(before);
+    await expect(page.getByRole('button', { name: /bulk-112/ })).toBeFocused();
+  }
+});
+
+test('T11 after a reload on the page, Back shows Transactions', async ({ page }) => {
+  await setup(page, 't11');
+  await row(page, 'Lunch').click();
+  await expect(details(page).getByRole('heading', { name: 'Lunch' })).toBeVisible();
+  await page.reload();
+  await expect(details(page).getByRole('heading', { name: 'Lunch' })).toBeVisible();
+  await backButton(page).click();
+  await expect(page).toHaveURL(/\/transactions$/);
+  await expect(details(page)).toHaveCount(0);
+  await expect(row(page, 'Lunch')).toBeVisible();
+});
+
+test('T12 an unknown id shows the not-found text and Back works', async ({ page }) => {
+  const { tx } = await setup(page, 't12');
+  await page.goto(`/transactions/${tx}`); // opened directly, one that exists
+  await expect(details(page).getByRole('heading', { name: 'Lunch' })).toBeVisible();
+  for (const id of ['11111111-2222-4333-8444-555555555555', 'not-an-id']) {
+    await page.goto(`/transactions/${id}`);
+    await expect(page.getByRole('region', { name: 'This transaction no longer exists' })).toBeVisible();
+    await expect(details(page).getByRole('button')).toHaveText(['Back']);
+    await backButton(page).click();
+    await expect(page).toHaveURL(/\/transactions$/);
+    await expect(row(page, 'Lunch')).toBeVisible();
+  }
+});
+
+test('T13 a title edited from that list is there after Back, at the same scroll position, without a skeleton', async ({ page }) => {
+  test.slow();
+  const { state, before } = await busyList(page, 't13');
+  await listRow(page, 'bulk-112').click();
+  // From here on: did the list ever show a skeleton, lose rows or move?
+  await scroller(page).evaluate((el) => {
+    const w = window as unknown as { seen: string[] };
+    w.seen = [];
+    const [top, rows] = [el.scrollTop, el.querySelectorAll('button').length];
+    new MutationObserver(() => {
+      if (el.querySelector('[aria-label="Loading"]')) w.seen.push('skeleton');
+      if (el.querySelectorAll('button').length !== rows) w.seen.push('rows');
+      if (el.scrollTop !== top) w.seen.push('scroll');
+    }).observe(el, { subtree: true, childList: true, characterData: true });
+  });
+  await details(page).getByRole('button', { name: 'Edit' }).click();
+  await fillTransaction(editSheet(page), { title: 'bulk-renamed' });
+  await saveButton(editSheet(page)).click();
+  await expect(details(page).getByRole('heading', { name: 'bulk-renamed' })).toBeVisible();
+  await expect(editSheet(page)).toHaveCount(0);
+  await backButton(page).click();
+  await expect(listRow(page, 'bulk-renamed')).toBeInViewport();
+  await slideOver(page);
+  expect(await state()).toEqual(before);
+  await expect(listRow(page, 'bulk-112')).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual([]);
+});
+
+test('T14 a deleted transaction is gone from the list before the list is refreshed; Forward shows the not-found text', async ({ page }) => {
+  const { wallet, food } = await setup(page, 't14');
+  await seedTx(page, wallet, food, 'Coffee', thisMonth(2), 1000);
+  const tab = (name: string) => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name });
+  await tab('Home').click();
+  await expect(page.getByRole('heading', { name: 'Summary' })).toBeVisible();
+  await tab('Transactions').click();
+  await row(page, 'Lunch').click();
+  await expect(details(page).getByRole('heading', { name: 'Lunch' })).toBeVisible();
+  await slideOver(page);
+
+  const gets: string[] = [];
+  let answer!: () => void;
+  const answered = new Promise<void>((r) => { answer = r; });
+  await page.route(/\/api\/transactions[/?]/, async (route) => {
+    if (route.request().method() === 'GET') {
+      const { pathname, searchParams } = new URL(route.request().url());
+      if (pathname !== '/api/transactions' || searchParams.has('page')) gets.push(pathname); // the rest: the wallet cards' totals
+      await answered;
+    }
+    await route.fallback();
+  });
+  await details(page).getByRole('button', { name: 'Delete transaction' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(details(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/transactions$/);
+  await expect(row(page, 'Coffee')).toBeVisible();
+  await expect(row(page, 'Lunch')).toHaveCount(0);
+  answer();
+  await expect(card(page, 'Daily')).toContainText('₩99,000');
+  await expect(row(page, 'Lunch')).toHaveCount(0);
+  expect(gets).toEqual(['/api/transactions']); // the list, once; the page did not ask for what it deleted
+
+  await page.goForward();
+  await expect(details(page).getByRole('heading', { name: 'This transaction no longer exists' })).toBeVisible();
+  await page.goBack();
+  await expect(details(page)).toHaveCount(0);
+  await page.goBack(); // it went back once: Home is the page before Transactions
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+});
+
+test('T15 a row on Home opens its page with the keyboard; Back returns to that row', async ({ page }) => {
+  await setup(page, 't15');
+  await page.goto('/');
+  const home = page.getByRole('button', { name: /Lunch/ });
+  expect((await home.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await home.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('region', { name: 'Lunch' })).toBeFocused();
+  await slideOver(page);
+  await page.keyboard.press('Tab');
+  await expect(backButton(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await expect(details(page)).toHaveCount(0);
+  await expect(home).toBeFocused();
+});
+
+test('T16 Back on a changed Edit form asks and stays on the page; the next Back leaves it', async ({ page }) => {
+  await setup(page, 't16');
+  await row(page, 'Lunch').click();
+  await details(page).getByRole('button', { name: 'Edit' }).click();
+  const title = editSheet(page).getByLabel('Title');
+  await title.fill('Typed');
+  const question = page.getByRole('alertdialog', { name: 'Discard changes?' });
+  await page.goBack();
+  await question.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(title).toHaveValue('Typed');
+  await page.goBack();
+  await question.getByRole('button', { name: 'Discard' }).click();
+  await expect(editSheet(page)).toHaveCount(0);
+  await expect(details(page).getByRole('heading', { name: 'Lunch' })).toBeVisible();
+  await expect(page).toHaveURL(/\/transactions\/.+/);
+
+  // Nor does a Back during a save close anything
+  await details(page).getByRole('button', { name: 'Edit' }).click();
+  await title.fill('Dinner');
+  let answer!: () => void;
+  const answered = new Promise<void>((r) => { answer = r; });
+  await page.route('**/api/transactions/*', async (route) => {
+    if (route.request().method() === 'PATCH') await answered;
+    await route.fallback();
+  });
+  await saveButton(editSheet(page)).click();
+  await expect(editSheet(page).getByRole('button', { name: 'Saving…' })).toBeVisible();
+  await page.goBack();
+  await page.waitForTimeout(300);
+  await expect(editSheet(page)).toBeVisible();
+  await expect(question).toHaveCount(0);
+  answer();
+  await expect(editSheet(page)).toHaveCount(0);
+  await expect(details(page).getByRole('heading', { name: 'Dinner' })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/transactions$/);
+  await expect(details(page)).toHaveCount(0);
+});
+
+test('T17 offline: a row of the list opens; Edit and Delete say that they failed and lose nothing', async ({ page, context }) => {
+  const { wallet, tx } = await setup(page, 't17');
+  await expect(row(page, 'Lunch')).toBeVisible();
+  await context.setOffline(true);
+  await row(page, 'Lunch').click();
+  await expect(details(page).getByRole('heading', { name: 'Lunch' })).toBeVisible();
+  await details(page).getByRole('button', { name: 'Edit' }).click();
+  await expect(editSheet(page).getByText(/Failed to fetch/)).toBeVisible(); // the form needs the wallets and categories
+  await page.keyboard.press('Escape');
+  await expect(editSheet(page)).toHaveCount(0);
+  await details(page).getByRole('button', { name: 'Delete transaction' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByText("Couldn't delete this transaction. Try again.")).toBeVisible();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
+  await expect(details(page).getByRole('heading', { name: 'Lunch' })).toBeVisible();
+
+  await api(page, 'patch', `/api/transactions/${tx}`, { description: 'Changed elsewhere' });
+  await context.setOffline(false); // the page notices by itself
+  await expect(details(page).getByRole('heading', { name: 'Changed elsewhere' })).toBeVisible();
+  expect(await walletBalance(page, wallet)).toBe(88000);
 });

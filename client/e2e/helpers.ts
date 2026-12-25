@@ -95,6 +95,11 @@ export const card = (page: Page, name: string) => page.getByLabel(name, { exact:
 // Rows in the page (sheets and dialogs render in a portal outside #root)
 export const row = (page: Page, text: string) => page.locator('#root').getByText(text, { exact: true });
 
+// The page over the tab page (a transaction, Wallets, ...). What it covers stays in the DOM: rows there need `listRow`
+export const pushedPage = (page: Page) => page.getByTestId('pushed-page');
+export const listRow = (page: Page, text: string) => page.getByTestId('app-scroll').getByText(text, { exact: true });
+export const backButton = (page: Page) => page.getByRole('button', { name: 'Back', exact: true });
+
 // The global Add sheet opened from the bottom bar
 export async function openAddSheet(page: Page) {
   await page.getByRole('button', { name: 'Add transaction' }).click();
