@@ -33,6 +33,8 @@ interface ApiTransaction {
   transfer: Transaction['transfer'];
 }
 
+const MAX_LIMIT = 1000; // the server's largest page
+
 interface UseTransactionsOptions {
   limit?: number;
   walletId?: string;
@@ -62,11 +64,13 @@ export function useTransactions(options: UseTransactionsOptions = {}): UseTransa
   const [error, setError] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [totalCount, setTotalCount] = useState(0);
-  const [page, setPage] = useState(1);
 
   const { limit = 10, walletId, walletIds, enabled = true, categoryId, month, year, refreshKey } = options;
   const { isOnline, saveOfflineData, getOfflineData } = useOffline();
   const latestRequest = useRef(0);
+  // The query whose rows are in state, and how many pages of it
+  const shown = useRef({ query: '', pages: 0 });
+  const inFlight = useRef({ refresh: false, more: false });
 
   const query = new URLSearchParams({ limit: limit.toString() });
   if (walletId) query.append('walletId', walletId);
@@ -79,28 +83,39 @@ export function useTransactions(options: UseTransactionsOptions = {}): UseTransa
   }
   const cacheKey = `transactions?${query.toString()}`;
 
-  const fetchTransactions = async (pageToLoad: number) => {
-    const append = pageToLoad > 1;
+  const fetchTransactions = async (more = false) => {
+    const sameQuery = shown.current.query === cacheKey;
+    // A refresh and "Load more" that overlap become one refresh with the extra page, so neither gets lost
+    const append = more && sameQuery && !inFlight.current.refresh;
+    const wantsMore = sameQuery && (more || inFlight.current.more);
+    let pages = sameQuery ? shown.current.pages + (wantsMore ? 1 : 0) : 1;
+    // ponytail: past 1000 rows a refresh shortens the list to 1000 (Load more gets the rest); fetch in chunks if a month ever has that many
+    if (!append) pages = Math.max(1, Math.min(pages, Math.floor(MAX_LIMIT / limit)));
     // Only the newest request may write state, so a slow older query (e.g. a wallet swiped past) can't overwrite a newer one
     const request = ++latestRequest.current;
     const stale = () => request !== latestRequest.current;
+    inFlight.current = { refresh: !append, more: wantsMore };
     try {
-      if (append) setLoadingMore(true);
-      else setLoading(true);
+      setLoadingMore(wantsMore);
+      if (!append) setLoading(true);
       setError(null);
 
-      // Offline: show what was cached for this exact query (first page only)
+      // Offline: keep the rows on screen, or show what was cached for this exact query (first page only)
       if (!isOnline && !append) {
+        if (sameQuery) return;
         const cachedTransactions = getOfflineData(cacheKey);
         if (cachedTransactions && cachedTransactions.length > 0) {
           setTransactions(cachedTransactions);
           setTotalCount(cachedTransactions.length);
           setHasMore(false);
+          shown.current = { query: cacheKey, pages: 1 };
           return;
         }
       }
 
-      const response = await axios.get(`/api/transactions?${query.toString()}&page=${pageToLoad}`);
+      const params = new URLSearchParams(query);
+      if (!append) params.set('limit', String(pages * limit));
+      const response = await axios.get(`/api/transactions?${params.toString()}&page=${append ? pages : 1}`);
       if (stale()) return;
       const { data } = response.data;
 
@@ -129,18 +144,24 @@ export function useTransactions(options: UseTransactionsOptions = {}): UseTransa
       }));
 
       setTransactions((prev) => (append ? [...prev, ...transformedTransactions] : transformedTransactions));
-      setPage(pageToLoad);
+      shown.current = { query: cacheKey, pages };
       setTotalCount(data.pagination?.total || 0);
-      setHasMore(pageToLoad * limit < (data.pagination?.total || 0));
+      setHasMore(pages * limit < (data.pagination?.total || 0));
 
       if (!append) {
-        saveOfflineData(cacheKey, transformedTransactions);
+        saveOfflineData(cacheKey, transformedTransactions.slice(0, limit));
       }
     } catch (err: any) {
       if (stale()) return;
       console.error('Failed to fetch transactions:', err);
       if (append) {
         toast.error(err.response?.data?.message || 'Failed to load more transactions');
+        return;
+      }
+      const message = err.response?.data?.message || 'Failed to fetch transactions';
+      if (sameQuery) {
+        // A failed refresh keeps the rows already on screen
+        setError(message);
         return;
       }
 
@@ -150,16 +171,19 @@ export function useTransactions(options: UseTransactionsOptions = {}): UseTransa
         setTransactions(cachedTransactions);
         setTotalCount(cachedTransactions.length);
         setHasMore(false);
+        shown.current = { query: cacheKey, pages: 1 };
         setError('Using cached data - some information may be outdated');
       } else {
         // Don't keep showing the previous query's rows (e.g. last month's) under this one
         setTransactions([]);
         setTotalCount(0);
         setHasMore(false);
-        setError(err.response?.data?.message || 'Failed to fetch transactions');
+        shown.current = { query: '', pages: 0 };
+        setError(message);
       }
     } finally {
       if (!stale()) {
+        inFlight.current = { refresh: false, more: false };
         setLoading(false);
         setLoadingMore(false);
       }
@@ -168,7 +192,7 @@ export function useTransactions(options: UseTransactionsOptions = {}): UseTransa
 
   useEffect(() => {
     if (!enabled) return;
-    fetchTransactions(1);
+    fetchTransactions();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cacheKey, refreshKey, enabled]);
 
@@ -176,8 +200,8 @@ export function useTransactions(options: UseTransactionsOptions = {}): UseTransa
     transactions,
     loading,
     error,
-    refetch: () => fetchTransactions(1),
-    loadMore: () => fetchTransactions(page + 1),
+    refetch: () => { fetchTransactions(); },
+    loadMore: () => { fetchTransactions(true); },
     loadingMore,
     hasMore,
     totalCount,

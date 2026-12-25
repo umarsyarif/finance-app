@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 
 // Indicator distance (after resistance) that triggers a refresh on release
 export const PULL_THRESHOLD = 70;
@@ -7,7 +7,8 @@ const MAX_PULL = 120;
 
 // Touch "pull down at the top of the page" gesture. Ignores pulls that start scrolled down, inside an
 // open dialog/sheet, or that turn out mostly horizontal (the wallet card carousel).
-export function usePullToRefresh(onRefresh: () => Promise<void> | void) {
+// scrollRef: the element the page scrolls in (the document when omitted)
+export function usePullToRefresh(onRefresh: () => Promise<void> | void, scrollRef?: RefObject<HTMLElement | null>) {
   const [pull, setPull] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const latest = useRef(onRefresh);
@@ -21,7 +22,7 @@ export function usePullToRefresh(onRefresh: () => Promise<void> | void) {
 
     const onStart = (e: TouchEvent) => {
       const target = e.target as Element | null;
-      if (busy.current || window.scrollY > 0 || target?.closest?.('[role="dialog"]')) return;
+      if (busy.current || (scrollRef?.current ? scrollRef.current.scrollTop : window.scrollY) > 0 || target?.closest?.('[role="dialog"]')) return;
       start = { x: e.touches[0].clientX, y: e.touches[0].clientY };
       vertical = null;
       distance = 0;
@@ -37,8 +38,7 @@ export function usePullToRefresh(onRefresh: () => Promise<void> | void) {
         setPull(0);
         return;
       }
-      // Our indicator replaces iOS's own rubber-band: letting both run reflows the page mid-bounce,
-      // and WebKit then paints the fixed bottom nav at a stale spot (stuck mid-screen)
+      // Our indicator replaces iOS's own rubber-band: letting both run reflows the page mid-bounce
       if (e.cancelable) e.preventDefault();
       distance = Math.min(dy * RESISTANCE, MAX_PULL);
       setPull(distance);
@@ -68,7 +68,7 @@ export function usePullToRefresh(onRefresh: () => Promise<void> | void) {
       window.removeEventListener('touchend', onEnd);
       window.removeEventListener('touchcancel', onEnd);
     };
-  }, []);
+  }, [scrollRef]);
 
   return { pull, refreshing };
 }

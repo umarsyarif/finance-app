@@ -6,6 +6,7 @@ import { PageTitle, PillButton } from '@/components/page-header';
 import { FormSheet } from '@/components/assets/form-sheet';
 import { BillForm } from '@/components/bills/bill-form';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import { useAppShell } from '@/components/app-layout';
 import { useBills, type Bill } from '@/hooks/use-bills';
 import { formatCurrency } from '@/lib/format-utils';
 import { CardSkeleton, Loading } from '@/components/skeletons';
@@ -18,11 +19,12 @@ const ordinal = (n: number) => {
 const remindText = (d: number) => (d === 0 ? 'remind on the due day' : `remind ${d} day${d === 1 ? '' : 's'} before`);
 
 export default function Bills() {
-  const { bills, loading, error, refetch } = useBills();
+  const { dataVersion, notifyDataChanged } = useAppShell();
+  const { bills, loading, error } = useBills(dataVersion);
   const [editing, setEditing] = useState<Bill | 'new' | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const saved = () => { setEditing(null); refetch(); };
+  const saved = () => { setEditing(null); notifyDataChanged(); };
   const remove = async () => {
     if (editing === null || editing === 'new') return;
     try {

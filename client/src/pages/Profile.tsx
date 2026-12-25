@@ -15,6 +15,7 @@ import { Switch } from '@/components/ui/switch';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useAuth } from '@/contexts/auth.context';
 import { useTheme } from '@/contexts/theme.context';
+import { useAppShell } from '@/components/app-layout';
 import { useWallets } from '@/hooks/use-wallets';
 import { currenciesOf } from '@/lib/selection';
 import axios from '@/lib/axios';
@@ -48,7 +49,8 @@ export default function Profile() {
   const { hash } = useLocation();
   useEffect(() => { if (hash === '#notifications') document.getElementById('notifications')?.scrollIntoView(); }, [hash]);
   const { theme, setTheme } = useTheme();
-  const { wallets } = useWallets();
+  const { dataVersion } = useAppShell();
+  const { wallets } = useWallets(dataVersion);
   const [sheet, setSheet] = useState<SheetName>(null);
   const [profileData, setProfileData] = useState({ name: user?.name ?? '', email: user?.email ?? '' });
   const [passwordData, setPasswordData] = useState({ currentPassword: '', newPassword: '', newPasswordConfirm: '' });

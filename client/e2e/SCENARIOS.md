@@ -83,6 +83,7 @@ regression suite `app.e2e.ts`.
 | H11 | Add from the + sheet while on Home | Summary and Latest update without a reload |
 | H12 | New user with one wallet, no transactions | "No transactions yet" prompt and zeroes, no error |
 | H13 | Pull down at the top of Home after a transaction is added elsewhere | Latest shows it without a page reload |
+| H14 | Scroll Home to the end, pull down there, then open Transactions | Only the content scrolls, the tab bar stays; no refresh; Transactions starts at the top |
 
 ## Profile (`profile.e2e.ts`)
 | ID | Scenario | Expected |

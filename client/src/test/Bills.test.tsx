@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import axios from '@/lib/axios';
 import Bills from '@/pages/Bills';
+import { AppLayout } from '@/components/app-layout';
 
 vi.mock('@/lib/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
+vi.mock('@/services/secure-storage.service', () => ({ secureStorage: { getItem: () => null, setItem: vi.fn() } }));
 vi.mock('@/hooks/use-wallets', () => ({
   useWallets: () => ({ wallets: [{ id: 'w1', name: 'Cash', currency: 'KRW' }, { id: 'w2', name: 'BCA', currency: 'IDR' }] }),
 }));
@@ -19,7 +21,12 @@ const bill = (o: object = {}) => ({
   remindDaysBefore: 1, active: true, createdAt: '', wallet: { id: 'w1', name: 'Cash' }, category: { id: 'c1', name: 'Bills' }, ...o,
 });
 const serve = (bills: unknown[]) => vi.mocked(axios.get).mockResolvedValue({ data: { data: { bills } } });
-const renderPage = () => render(<MemoryRouter><Bills /></MemoryRouter>);
+// In the real shell: saving tells it that data changed, and that refetches the bills
+const renderPage = () => render(
+  <MemoryRouter initialEntries={['/bills']}>
+    <Routes><Route element={<AppLayout />}><Route path="bills" element={<Bills />} /></Route></Routes>
+  </MemoryRouter>
+);
 
 describe('Bills page', () => {
   beforeEach(() => { vi.clearAllMocks(); });
@@ -75,6 +82,18 @@ describe('Bills page', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
     fireEvent.click((await screen.findAllByRole('button', { name: 'Delete' })).at(-1)!); // the confirmation's button
     await waitFor(() => expect(axios.delete).toHaveBeenCalledWith('/api/bills/b1'));
+    await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(3)); // first load, after the edit, after the delete
+  });
+
+  it('a failed refresh keeps the bills on screen', async () => {
+    serve([bill()]);
+    vi.mocked(axios.patch).mockResolvedValue({});
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Rent' }));
+    vi.mocked(axios.get).mockRejectedValue(new Error('down'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load bills");
+    expect(screen.getByRole('button', { name: 'Rent' })).toBeInTheDocument();
   });
 
   it('filters wallets by currency and clears a mismatched wallet', async () => {

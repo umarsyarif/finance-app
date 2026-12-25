@@ -1,4 +1,4 @@
-// Scenarios H1–H12 (see SCENARIOS.md)
+// Scenarios H1–H14 (see SCENARIOS.md)
 import { type Page } from '@playwright/test';
 import { test, expect, api, signUp, seedWallet, seedCategory, seedTx, thisMonth, prevMonth, card, row, openAddSheet, fillTransaction, saveButton } from './helpers';
 
@@ -167,10 +167,9 @@ test('H12 a user with no transactions sees the empty state and zeroes', async ({
   await expect(summary(page)).toContainText('No transactions in');
 });
 
-// A vertical touch drag from the very top of the page (the app's own pull-to-refresh gesture)
+// A vertical touch drag (the app's own pull-to-refresh gesture)
 async function pullDown(page: Page, distance = 220) {
   await page.evaluate(async (d) => {
-    window.scrollTo(0, 0);
     const at = (y: number) => [new Touch({ identifier: 1, target: document.body, clientX: 180, clientY: y })];
     const fire = (type: string, y: number) =>
       window.dispatchEvent(new TouchEvent(type, { touches: type === 'touchend' ? [] : at(y), bubbles: true }));
@@ -194,4 +193,25 @@ test('H13 pulling down at the top refreshes Home without a reload', async ({ pag
 
   await expect(row(page, 'late-lunch')).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { marker?: number }).marker)).toBe(1); // no page reload
+});
+
+test('H14 Home scrolls inside the shell: the tab bar stays, a pull while scrolled down does nothing', async ({ page }) => {
+  await setup(page, 'h14');
+  const scroller = page.getByTestId('app-scroll');
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  const before = await nav.boundingBox();
+  await scroller.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBe(0); // the document itself never scrolls
+  expect(await nav.boundingBox()).toEqual(before);
+
+  let refreshed = 0;
+  page.on('request', (r) => { if (r.url().includes('/api/wallets/user')) refreshed++; });
+  await pullDown(page);
+  await page.waitForTimeout(300);
+  expect(refreshed).toBe(0);
+
+  await nav.getByRole('link', { name: 'Transactions' }).click();
+  await expect(page.getByRole('heading', { name: 'Transactions' })).toBeVisible();
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBe(0);
 });

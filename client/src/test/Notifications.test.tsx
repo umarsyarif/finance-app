@@ -3,10 +3,12 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import axios from '@/lib/axios';
 import Notifications from '@/pages/Notifications';
+import { AppLayout } from '@/components/app-layout';
 import { pushStatus } from '@/services/push.service';
 
 vi.mock('@/lib/axios', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 vi.mock('@/services/push.service', () => ({ pushStatus: vi.fn() }));
+vi.mock('@/services/secure-storage.service', () => ({ secureStorage: { getItem: () => null, setItem: vi.fn() } }));
 
 const n = (o: object) => ({ title: 'T', body: 'B', url: '/', readAt: null, ...o });
 const items = [
@@ -88,6 +90,50 @@ describe('Notifications page', () => {
     await act(async () => trigger());
     expect(axios.get).toHaveBeenLastCalledWith('/api/notifications', { params: { cursor: 'n4' } });
     expect(await screen.findByText('Older')).toBeInTheDocument();
+  });
+
+  describe('in the app shell', () => {
+    const page = (ids: string[], nextCursor: string | null) =>
+      ({ data: { data: { notifications: ids.map((id) => n({ id, kind: 'NUDGE', title: id, createdAt: '2026-10-15T09:00:00+09:00' })), nextCursor, unreadCount: 5 } } });
+    const ids = () => screen.getAllByText(/^n\d$/).map((el) => el.textContent);
+    const renderInShell = () => render(
+      <MemoryRouter initialEntries={['/notifications']}>
+        <Routes><Route element={<AppLayout />}><Route path="notifications" element={<Notifications />} /></Route></Routes>
+      </MemoryRouter>
+    );
+
+    it('a refresh keeps older loaded rows and puts new ones first', async () => {
+      vi.mocked(axios.get).mockResolvedValueOnce(page(['n1', 'n2'], 'n2')).mockResolvedValueOnce(page(['n3', 'n4'], 'n4'));
+      renderInShell();
+      await screen.findByText('n1');
+      await act(async () => trigger());
+      expect(ids()).toEqual(['n1', 'n2', 'n3', 'n4']);
+
+      // Marking as read tells the shell, which refreshes the page: once, not in a loop
+      vi.mocked(axios.post).mockResolvedValue({ data: { data: { unreadCount: 0 } } });
+      vi.mocked(axios.get).mockResolvedValue(page(['n0', 'n1'], 'n1'));
+      fireEvent.click(screen.getByLabelText('Mark all read'));
+      await screen.findByText('n0');
+      expect(ids()).toEqual(['n0', 'n1', 'n2', 'n3', 'n4']);
+      await act(() => new Promise((r) => setTimeout(r, 50)));
+      expect(axios.get).toHaveBeenCalledTimes(3);
+      expect(axios.post).toHaveBeenCalledTimes(1);
+
+      // Older rows continue where they stopped
+      vi.mocked(axios.get).mockResolvedValue(page(['n5'], null));
+      await act(async () => trigger());
+      expect(axios.get).toHaveBeenLastCalledWith('/api/notifications', { params: { cursor: 'n4' } });
+      expect(ids()).toEqual(['n0', 'n1', 'n2', 'n3', 'n4', 'n5']);
+    });
+
+    it('does not refresh when marking as read fails', async () => {
+      vi.mocked(axios.get).mockResolvedValue(page(['n1'], null));
+      vi.mocked(axios.post).mockRejectedValue(new Error('down'));
+      renderInShell();
+      await screen.findByText('n1');
+      await act(async () => { fireEvent.click(screen.getByLabelText('Mark all read')); });
+      expect(axios.get).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('empty state with push off', async () => {

@@ -24,7 +24,7 @@ const LATEST = 5;
 export default function Dashboard() {
   const navigate = useNavigate();
   const { selectedWalletId, setSelectedWalletId, selectedCurrency, setSelectedCurrency, dataVersion, notifyDataChanged } = useAppShell();
-  const { wallets, loading: walletsLoading, error: walletsError, refetch } = useWallets();
+  const { wallets, loading: walletsLoading, error: walletsError, refetch } = useWallets(dataVersion);
   // Notification deep link: ?month=yyyy-mm opens that month, then the param goes away
   const [searchParams, setSearchParams] = useSearchParams();
   const monthParam = searchParams.get('month');
@@ -39,11 +39,6 @@ export default function Dashboard() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monthParam]);
   const [selected, setSelected] = useState<Transaction | null>(null);
-
-  useEffect(() => {
-    if (dataVersion) refetch();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dataVersion]);
 
   const currency = resolveCurrency(wallets, selectedCurrency);
   const inCurrency = wallets.filter((w) => w.currency === currency);

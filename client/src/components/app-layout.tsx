@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Outlet, useLocation, useOutletContext, useSearchParams } from 'react-router-dom';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { Outlet, useLocation, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import axios from '@/lib/axios';
 import type { Bill } from '@/hooks/use-bills';
@@ -20,12 +20,20 @@ export interface AppShellContext {
   // Currency shown on Home (raw; resolve with resolveCurrency)
   selectedCurrency?: string;
   setSelectedCurrency: (currency: string) => void;
-  // Bumped after the global Add sheet saves, so pages can refetch
+  // Bumped after anything is saved (Add sheet, Wallets, Bills, ...), so every mounted page refetches
   dataVersion: number;
   notifyDataChanged: () => void;
 }
 
-export const useAppShell = () => useOutletContext<AppShellContext>();
+// The default lets a page render outside the shell (tests)
+const ShellContext = createContext<AppShellContext>({
+  setSelectedWalletId: () => {},
+  setSelectedCurrency: () => {},
+  dataVersion: 0,
+  notifyDataChanged: () => {},
+});
+
+export const useAppShell = () => useContext(ShellContext);
 
 // State remembered across reloads in localStorage
 function usePersisted(key: string) {
@@ -39,9 +47,12 @@ function usePersisted(key: string) {
 
 export function AppLayout() {
   const { pathname, hash } = useLocation();
+  // Pages scroll inside this element, not the document: iOS WebKit kept stranding a position:fixed
+  // bottom nav mid-screen, so the nav is a plain flex child below the scroller instead
+  const scroller = useRef<HTMLDivElement>(null);
   // A new page starts at the top (the router keeps the previous page's scroll otherwise);
   // a #hash link is left to the page, whose own scrollIntoView runs before this effect
-  useEffect(() => { if (!hash) window.scrollTo(0, 0); }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!hash) scroller.current?.scrollTo?.(0, 0); }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const [draft, setDraft] = useState<TransactionDraft | undefined>();
@@ -71,16 +82,15 @@ export function AppLayout() {
   const { pull, refreshing } = usePullToRefresh(async () => {
     notifyDataChanged();
     await Promise.all([checkForAppUpdate(), new Promise((r) => setTimeout(r, 600))]);
-  });
+  }, scroller);
 
   return (
-    <div className="min-h-screen flex flex-col w-full">
-      {pathname === '/' && <AppHeader refreshKey={dataVersion} />}
+    <div className="h-dvh flex flex-col w-full overflow-hidden">
       {(pull > 0 || refreshing) && (
         <div
           role="status"
           aria-label={refreshing ? 'Refreshing' : 'Pull to refresh'}
-          // Overlay, not in the page flow: the document height must not change during a pull (iOS fixed-nav bug)
+          // Overlay, not in the page flow: the page must not move during a pull
           className="pointer-events-none fixed inset-x-0 top-[env(safe-area-inset-top)] z-30 flex items-end justify-center overflow-hidden text-muted-foreground"
           style={{ height: refreshing ? 48 : pull }}
         >
@@ -92,11 +102,14 @@ export function AppLayout() {
           </span>
         </div>
       )}
-      <main className={cn('w-full max-w-[480px] mx-auto px-6 flex flex-grow flex-col pb-32', pathname !== '/' && 'pt-6')}>
-        <Outlet
-          context={{ selectedWalletId, setSelectedWalletId, selectedCurrency, setSelectedCurrency, dataVersion, notifyDataChanged } satisfies AppShellContext}
-        />
-      </main>
+      <div ref={scroller} data-testid="app-scroll" className="flex flex-1 flex-col overflow-y-auto overscroll-y-contain">
+        {pathname === '/' && <AppHeader refreshKey={dataVersion} />}
+        <main className={cn('w-full max-w-[480px] mx-auto px-6 flex flex-grow flex-col pb-12', pathname !== '/' && 'pt-6')}>
+          <ShellContext.Provider value={{ selectedWalletId, setSelectedWalletId, selectedCurrency, setSelectedCurrency, dataVersion, notifyDataChanged }}>
+            <Outlet />
+          </ShellContext.Provider>
+        </main>
+      </div>
       <AppFooter onAdd={() => { setDraft(undefined); setIsAddOpen(true); }} />
       <AddTransactionSheet
         open={isAddOpen}

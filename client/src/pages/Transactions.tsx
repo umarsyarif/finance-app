@@ -24,7 +24,7 @@ export function MonthlyTransactionsView() {
     setSearchParams(next, { replace: true });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [walletParam]);
-  const { wallets, loading: walletsLoading } = useWallets();
+  const { wallets, loading: walletsLoading } = useWallets(dataVersion);
   const walletId = resolveWalletId(wallets, selectedWalletId);
 
   return (

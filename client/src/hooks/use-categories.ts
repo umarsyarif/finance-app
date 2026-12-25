@@ -16,7 +16,8 @@ interface UseCategoriesReturn {
   refetch: () => void;
 }
 
-export function useCategories(): UseCategoriesReturn {
+// refreshKey: change to refetch; the categories already loaded stay meanwhile
+export function useCategories(refreshKey = 0): UseCategoriesReturn {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +38,7 @@ export function useCategories(): UseCategoriesReturn {
 
   useEffect(() => {
     fetchCategories();
-  }, []);
+  }, [refreshKey]);
 
   return {
     categories,

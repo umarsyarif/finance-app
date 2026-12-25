@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { isAxiosError } from 'axios';
@@ -52,28 +52,20 @@ function FormSheet({ open, onOpenChange, title, children }: { open: boolean; onO
 }
 
 export function Wallets() {
-  const { wallets, loading: walletsLoading, error: walletsError, refetch: refetchWallets } = useWallets();
-  const { categories, loading: categoriesLoading, error: categoriesError, refetch: refetchCategories } = useCategories();
-  const { dataVersion } = useAppShell();
+  const { dataVersion, notifyDataChanged } = useAppShell();
+  const { wallets, loading: walletsLoading, error: walletsError } = useWallets(dataVersion);
+  const { categories, loading: categoriesLoading, error: categoriesError } = useCategories(dataVersion);
   const [tab, setTab] = useState<Tab>('wallets');
   const [walletSheet, setWalletSheet] = useState<{ wallet: Wallet | null } | null>(null);
   const [categorySheet, setCategorySheet] = useState<{ category: Category | null } | null>(null);
   const [deleteWallet, setDeleteWallet] = useState<Wallet | null>(null);
   const [deleteCategory, setDeleteCategory] = useState<Category | null>(null);
 
-  useEffect(() => {
-    if (dataVersion) {
-      refetchWallets();
-      refetchCategories();
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dataVersion]);
-
   const removeWallet = async (wallet: Wallet) => {
     setDeleteWallet(null);
     try {
       await axios.delete(`/api/wallets/${wallet.id}`);
-      refetchWallets();
+      notifyDataChanged();
       toast.success('Wallet deleted');
     } catch (error) {
       toast.error(apiMessage(error) || 'Failed to delete wallet');
@@ -84,7 +76,7 @@ export function Wallets() {
     setDeleteCategory(null);
     try {
       await axios.delete(`/api/categories/${category.id}`);
-      refetchCategories();
+      notifyDataChanged();
       toast.success('Category deleted');
     } catch (error) {
       toast.error(apiMessage(error) || 'Failed to delete category');
@@ -92,7 +84,9 @@ export function Wallets() {
   };
 
   const loading = (walletsLoading && wallets.length === 0) || (categoriesLoading && categories.length === 0);
-  const error = walletsError || categoriesError;
+  // A failed refresh keeps the list; only a tab with nothing to show is replaced by the error
+  const error = tab === 'wallets' ? walletsError : categoriesError;
+  const empty = (tab === 'wallets' ? wallets : categories).length === 0;
 
   return (
     <>
@@ -119,7 +113,7 @@ export function Wallets() {
 
       {loading ? (
         <Loading><RowsSkeleton rows={4} /></Loading>
-      ) : error ? (
+      ) : error && empty ? (
         <p className="py-8 text-center text-expense">{error}</p>
       ) : tab === 'wallets' ? (
         wallets.length === 0 ? (
@@ -166,6 +160,7 @@ export function Wallets() {
           ))}
         </RowsCard>
       )}
+      {error && !empty && <p className="pt-6 text-center text-sm text-muted-foreground">{error}</p>}
 
       <FormSheet open={!!walletSheet} onOpenChange={(open) => !open && setWalletSheet(null)} title={walletSheet?.wallet ? 'Edit wallet' : 'New wallet'}>
         {walletSheet && (
@@ -174,7 +169,7 @@ export function Wallets() {
             onSuccess={() => {
               toast.success(walletSheet.wallet ? 'Wallet updated' : 'Wallet created');
               setWalletSheet(null);
-              refetchWallets();
+              notifyDataChanged();
             }}
           />
         )}
@@ -187,7 +182,7 @@ export function Wallets() {
             onSuccess={() => {
               toast.success(categorySheet.category ? 'Category updated' : 'Category created');
               setCategorySheet(null);
-              refetchCategories();
+              notifyDataChanged();
             }}
           />
         )}

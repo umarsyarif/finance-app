@@ -4,6 +4,7 @@ import { Bell, CheckCheck, ChevronLeft, SlidersHorizontal } from 'lucide-react';
 import { toast } from 'sonner';
 import { FilterChips } from '@/components/finance/filter-chips';
 import { NotificationCard } from '@/components/notifications/notification-card';
+import { useAppShell } from '@/components/app-layout';
 import { useNotifications, type AppNotification } from '@/hooks/use-notifications';
 import { pushStatus, type PushStatus } from '@/services/push.service';
 import { Bone, CardSkeleton, Loading } from '@/components/skeletons';
@@ -25,7 +26,8 @@ const roundBtn = 'flex size-11 items-center justify-center rounded-full bg-card 
 
 export default function Notifications() {
   const navigate = useNavigate();
-  const { items, unreadCount, loading, error, hasMore, loadMore, markRead } = useNotifications();
+  const { dataVersion, notifyDataChanged } = useAppShell();
+  const { items, unreadCount, loading, error, hasMore, loadMore, markRead } = useNotifications(dataVersion);
   const [filter, setFilter] = useState<Filter>('all');
   const [push, setPush] = useState<PushStatus | null>(null);
   const sentinel = useRef<HTMLDivElement>(null);
@@ -41,8 +43,9 @@ export default function Notifications() {
     return () => io.disconnect();
   }, [hasMore, items.length]);
 
+  const read = (ids: string[] | 'all') => markRead(ids).then(notifyDataChanged).catch(() => toast.error("Couldn't mark as read"));
   const open = (item: AppNotification) => {
-    markRead([item.id]).catch(() => toast.error("Couldn't mark as read"));
+    read([item.id]);
     navigate(item.url);
   };
 
@@ -70,7 +73,7 @@ export default function Notifications() {
             : <p className="text-sm text-muted-foreground">{unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}</p>}
         </div>
         <div className="flex shrink-0 gap-2">
-          <button type="button" aria-label="Mark all read" onClick={() => markRead('all').catch(() => toast.error("Couldn't mark as read"))} className={roundBtn}><CheckCheck className="size-5" /></button>
+          <button type="button" aria-label="Mark all read" onClick={() => read('all')} className={roundBtn}><CheckCheck className="size-5" /></button>
           <button type="button" aria-label="Notification settings" onClick={() => navigate('/profile#notifications')} className={roundBtn}><SlidersHorizontal className="size-5" /></button>
         </div>
       </section>

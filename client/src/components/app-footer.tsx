@@ -15,7 +15,7 @@ export function AppFooter({ onAdd }: { onAdd: () => void }) {
     return (
         <nav
             aria-label="Main"
-            className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] h-20 pb-[env(safe-area-inset-bottom)] bg-card rounded-t-[28px] shadow-floating-bar grid grid-cols-5 items-center z-40"
+            className="relative shrink-0 mx-auto w-full max-w-[480px] h-20 pb-[env(safe-area-inset-bottom)] bg-card rounded-t-[28px] shadow-floating-bar grid grid-cols-5 items-center z-40"
         >
             {tabs.map((tab) =>
                 tab ? (

@@ -17,7 +17,8 @@ export interface Bill {
   category: { id: string; name: string } | null;
 }
 
-export function useBills() {
+// refreshKey: change to refetch; the bills already loaded stay meanwhile
+export function useBills(refreshKey = 0) {
   const [bills, setBills] = useState<Bill[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +35,7 @@ export function useBills() {
     }
   }, []);
 
-  useEffect(() => { refetch(); }, [refetch]);
+  useEffect(() => { refetch(); }, [refetch, refreshKey]);
 
   return { bills, loading, error, refetch };
 }

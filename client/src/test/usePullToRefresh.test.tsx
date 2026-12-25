@@ -46,6 +46,15 @@ describe('usePullToRefresh', () => {
     expect(onRefresh).not.toHaveBeenCalled();
   });
 
+  it('ignores pulls when the given scroll container is scrolled down', async () => {
+    const onRefresh = vi.fn();
+    const scroller = document.createElement('div');
+    scroller.scrollTop = 300;
+    renderHook(() => usePullToRefresh(onRefresh, { current: scroller }));
+    await drag(0, PULL_THRESHOLD * 3);
+    expect(onRefresh).not.toHaveBeenCalled();
+  });
+
   it('ignores mostly-horizontal swipes (wallet card carousel)', async () => {
     const onRefresh = vi.fn();
     renderHook(() => usePullToRefresh(onRefresh));

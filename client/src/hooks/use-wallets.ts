@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import axios from '@/lib/axios';
 
 interface Wallet {
@@ -24,12 +24,18 @@ interface UseWalletsReturn {
   getMainWallet: () => Wallet | undefined;
 }
 
-export function useWallets(): UseWalletsReturn {
+// refreshKey: change to refetch; the wallets already loaded stay meanwhile
+export function useWallets(refreshKey = 0): UseWalletsReturn {
   const [wallets, setWallets] = useState<Wallet[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const latestRequest = useRef(0);
+
   const fetchWallets = async () => {
+    // Only the newest request may write state, so a slow older one can't bring back old balances
+    const request = ++latestRequest.current;
+    const stale = () => request !== latestRequest.current;
     try {
       setLoading(true);
       setError(null);
@@ -42,12 +48,14 @@ export function useWallets(): UseWalletsReturn {
           _t: Date.now() // Cache busting parameter
         }
       });
+      if (stale()) return;
       setWallets(response.data.data.wallets || []);
     } catch (err: any) {
+      if (stale()) return;
       console.error('Failed to fetch wallets:', err);
       setError(err.response?.data?.message || 'Failed to fetch wallets');
     } finally {
-      setLoading(false);
+      if (!stale()) setLoading(false);
     }
   };
 
@@ -77,7 +85,7 @@ export function useWallets(): UseWalletsReturn {
 
   useEffect(() => {
     fetchWallets();
-  }, []);
+  }, [refreshKey]);
 
   return {
     wallets,

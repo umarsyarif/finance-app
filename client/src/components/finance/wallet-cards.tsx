@@ -25,7 +25,7 @@ const LONG_PRESS_MS = 500;
 
 // Horizontal snap row of wallet cards (DESIGN.md "Wallet Card"); the card in view is the selected wallet
 export function WalletCards({ selectedWalletId, onSelect, onOpen, walletIds, month, refreshKey }: WalletCardsProps) {
-  const { wallets: allWallets, loading, error, refetch, setMainWallet } = useWallets();
+  const { wallets: allWallets, loading, error, refetch, setMainWallet } = useWallets(refreshKey);
   const wallets = useMemo(
     () => (walletIds ? allWallets.filter((w) => walletIds.includes(w.id)) : allWallets),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -39,11 +39,6 @@ export function WalletCards({ selectedWalletId, onSelect, onOpen, walletIds, mon
   const [stats, setStats] = useState<Record<string, MonthStats>>({});
   const scroller = useRef<HTMLDivElement>(null);
   const pressTimer = useRef<number>(undefined);
-
-  useEffect(() => {
-    if (refreshKey) refetch();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refreshKey]);
 
   // Default selection: the main wallet (or the first one)
   useEffect(() => {
@@ -111,7 +106,7 @@ export function WalletCards({ selectedWalletId, onSelect, onOpen, walletIds, mon
   if (loading && wallets.length === 0) {
     return <Loading><WalletCardSkeleton /></Loading>;
   }
-  if (error) {
+  if (error && wallets.length === 0) {
     return (
       <div className="space-y-4 rounded-[24px] bg-card p-6 text-center">
         <p className="text-expense">{error}</p>

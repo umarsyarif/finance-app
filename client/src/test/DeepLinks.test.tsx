@@ -119,7 +119,9 @@ describe('deep links', () => {
   });
 
   it('a new page starts at the top, a query-only change keeps the scroll', async () => {
-    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    // jsdom has no Element.scrollTo; pages scroll in the shell's own container
+    const scrollTo = vi.fn();
+    HTMLElement.prototype.scrollTo = scrollTo as unknown as HTMLElement['scrollTo'];
     renderAt('/');
     scrollTo.mockClear();
     await act(async () => go('/transactions?wallet=w2'));
@@ -129,6 +131,6 @@ describe('deep links', () => {
     expect(scrollTo).not.toHaveBeenCalled();
     await act(async () => go('/#anchor'));
     expect(scrollTo).not.toHaveBeenCalled();
-    scrollTo.mockRestore();
+    delete (HTMLElement.prototype as Partial<HTMLElement>).scrollTo;
   });
 });
