@@ -172,6 +172,9 @@ html[data-nav='pop']::view-transition-new(root) { animation-name: page-under-bac
 @keyframes page-fade-in { from { opacity: 0; } }
 @keyframes page-fade-out { to { opacity: 0; } }
 
+/* A list or calendar left open in a bottom sheet that is closing would stay behind in mid-air */
+body:has([data-sheet-body][inert]) [data-radix-popper-content-wrapper] { display: none; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

@@ -56,9 +56,9 @@ export function BottomSheet({ open, onOpenChange, title, description = title, ch
     else motion.current?.close(true);
   }, [open, panel]);
 
-  // A list or calendar opened from the sheet. Radix tells its layers apart only when they come from the same copy of its
-  // layer package, and Select has its own: the sheet would close together with the list.
-  const layerAbove = () => !!panel?.querySelector('[aria-expanded="true"]');
+  // Radix gives a tap outside a non-modal popover to the sheet as well. It should close only the calendar.
+  // Any popover trigger in a sheet that stays expanded would block taps outside.
+  const popoverOpen = () => !!panel?.querySelector('[aria-haspopup="dialog"][aria-expanded="true"]');
 
   return (
     <Dialog.Root open={present} onOpenChange={() => motion.current?.close()}>
@@ -66,12 +66,7 @@ export function BottomSheet({ open, onOpenChange, title, description = title, ch
         <Dialog.Overlay ref={backdrop} data-sheet-backdrop className="fixed inset-0 z-50 touch-none bg-black/50" />
         <Dialog.Content
           ref={setPanel}
-          onEscapeKeyDown={(e) => {
-            if (!layerAbove()) return;
-            e.preventDefault(); // which also keeps it from Select, so:
-            window.dispatchEvent(new Event('blur')); // Select closes its list when the window loses focus
-          }}
-          onPointerDownOutside={(e) => { if (layerAbove() || motion.current?.isOpening()) e.preventDefault(); }}
+          onPointerDownOutside={(e) => { if (popoverOpen() || motion.current?.isOpening()) e.preventDefault(); }}
           onCloseAutoFocus={(e) => { e.preventDefault(); opener.current?.focus({ preventScroll: true }); }}
           // after: fills the gap below while the sheet is pulled above fully open
           className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92vh] max-w-[480px] flex-col rounded-t-[28px] border-t bg-background shadow-lg outline-none will-change-transform after:absolute after:inset-x-0 after:top-[calc(100%-2px)] after:h-screen after:bg-background"

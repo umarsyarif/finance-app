@@ -109,19 +109,6 @@ export function useTransactionForm({ type, transaction, onSuccess, defaultWallet
     setSubmitError(null);
   };
 
-  const resetForm = () => {
-    setFormData({
-      title: '',
-      description: '',
-      amount: '',
-      date: new Date().toISOString(), // Set current date/time as default
-      walletId: '',
-      categoryId: '',
-    });
-    setSubmitError(null);
-    setSubmitSuccess(false);
-  };
-
   const validateForm = (): boolean => {
     if (!formData.description.trim()) {
       setSubmitError('Description is required');
@@ -193,7 +180,6 @@ export function useTransactionForm({ type, transaction, onSuccess, defaultWallet
     formData,
     updateField,
     applyDraft,
-    resetForm,
     submitForm,
     isSubmitting,
     submitError,

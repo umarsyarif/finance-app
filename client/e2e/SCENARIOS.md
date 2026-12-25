@@ -179,5 +179,7 @@ regression suite `app.e2e.ts`.
 | SH13 | Open `/?add=new`, then Back twice | The sheet closes and does not return; then the page before |
 | SH14 | Double-click a notification that opens the Add sheet | The second click, on the page above the sheet, does not close it |
 | SH15 | A slow sign-out ends while a sheet is open | Login page, nothing of the sheet left, no dead Back |
-| SH16 | Back while "Delete bill?" covers the Edit bill sheet | Both close, nothing is deleted |
+| SH16 | Back while "Delete bill?" covers the Edit bill sheet | Both close, nothing is deleted, and the page reacts to taps |
 | SH17 | Open and close a sheet over a scrolled page | The page does not move and no page transition runs |
+| SH18 | Back while the Wallet list or the calendar is open in a sheet | Both close, and the page reacts to taps |
+| SH19 | A slow save completes while the Wallet list or the calendar is open | The list or calendar does not stay on screen while the sheet leaves; the page reacts to taps |

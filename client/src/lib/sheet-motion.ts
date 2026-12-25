@@ -128,7 +128,8 @@ export function createSheetMotion(panel: HTMLElement, backdrop: HTMLElement, onC
     const { mode, caught, samples } = touch;
     touch = null;
     if (mode !== 'drag') {
-      if (caught) animateTo(closing ? 'closed' : 'open', 0); // only a tap: carry on
+      // Only a tap: carry on. Also after a touchcancel, as in the version tried on the phone.
+      if (caught) animateTo(closing ? 'closed' : 'open', 0);
       return;
     }
     if (e.type === 'touchcancel') return animateTo('open', 0); // iOS took the touch, e.g. for its edge swipe

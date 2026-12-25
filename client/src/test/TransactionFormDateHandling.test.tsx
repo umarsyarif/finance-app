@@ -65,29 +65,6 @@ describe('Transaction Form Date Handling', () => {
       const timeDiff = Math.abs(now.getTime() - formDate.getTime());
       expect(timeDiff).toBeLessThan(60000); // Less than 1 minute
     });
-
-    it('resets to current date and time when form is reset', () => {
-      const { result } = renderHook(() => useTransactionForm({}));
-      
-      // Change the date
-      act(() => {
-        result.current.updateField('date', '2023-12-01T10:00:00.000Z');
-      });
-      
-      expect(result.current.formData.date).toBe('2023-12-01T10:00:00.000Z');
-      
-      // Reset the form
-      act(() => {
-        result.current.resetForm();
-      });
-      
-      // Should reset to current date/time
-      expect(result.current.formData.date).toBeDefined();
-      const formDate = new Date(result.current.formData.date);
-      const now = new Date();
-      const timeDiff = Math.abs(now.getTime() - formDate.getTime());
-      expect(timeDiff).toBeLessThan(60000); // Less than 1 minute
-    });
   });
 
   describe('Edit Transaction', () => {

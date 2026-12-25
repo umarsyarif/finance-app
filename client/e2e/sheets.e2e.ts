@@ -179,6 +179,10 @@ test('SH11 a list or calendar open in the sheet is not outside it, and Escape cl
   expect(low).toBe(0);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('grid')).toHaveCount(0);
+  await sheet.locator('button[aria-haspopup="dialog"]').tap();
+  await expect(page.getByRole('grid')).toBeVisible();
+  await page.touchscreen.tap(200, 20);
+  await expect(page.getByRole('grid')).toHaveCount(0);
   await page.waitForTimeout(600); // long enough for a wrongly closed sheet to go
   await expect(sheet).toBeVisible();
   await expect(sheet.locator('button[aria-haspopup="dialog"]')).toContainText('15');
@@ -278,7 +282,9 @@ test('SH16 Back with "Delete bill?" over its sheet closes both and deletes nothi
   await expect(sheet).toHaveCount(0);
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
   await expect(page).toHaveURL(/\/bills$/);
-  await expect(page.getByRole('button', { name: 'Rent' })).toBeVisible();
+  await page.getByRole('button', { name: 'Rent' }).tap(); // the page reacts to taps, and the bill is still there
+  await expect(sheet).toBeVisible();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
 });
 
 test('SH17 opening and closing a sheet moves nothing underneath and animates no page', async ({ page }) => {
@@ -306,3 +312,55 @@ test('SH17 opening and closing a sheet moves nothing underneath and animates no 
   }
   expect(await page.evaluate(() => (window as unknown as { navs: string[] }).navs)).toEqual([]);
 });
+
+// What can be open above a sheet, outside its element
+const layers: [string, (sheet: Locator) => Locator, (page: Page) => Locator][] = [
+  ['the Wallet list', (sheet) => sheet.getByRole('combobox', { name: 'Wallet' }), (page) => page.getByRole('listbox')],
+  ['the calendar', (sheet) => sheet.locator('button[aria-haspopup="dialog"]'), (page) => page.getByRole('grid')],
+];
+async function pageReacts(page: Page) {
+  await expect.poll(() => sheetEntry(page)).toBeUndefined();
+  await expect(page.locator('body')).not.toHaveCSS('pointer-events', 'none');
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Profile' }).tap({ timeout: 3000 });
+  await expect(page).toHaveURL(/\/profile$/);
+}
+for (const [name, trigger, layer] of layers) {
+  test(`SH18 Back with ${name} open closes it with the sheet, and the page reacts to taps`, async ({ page }) => {
+    const sheet = await openOnHome(page, 'sh18');
+    await trigger(sheet).tap();
+    await expect(layer(page)).toBeVisible();
+    await page.goBack();
+    await expect(sheet).toHaveCount(0);
+    await expect(layer(page)).toHaveCount(0);
+    await pageReacts(page);
+  });
+
+  test(`SH19 a save that completes with ${name} open closes it with the sheet, and the page reacts to taps`, async ({ page }) => {
+    const sheet = await openOnHome(page, 'sh19');
+    let answer!: () => void;
+    const held = new Promise<void>((r) => { answer = r; });
+    await page.route('**/api/transactions', async (route) => { if (route.request().method() === 'POST') await held; await route.fallback(); });
+    await fillTransaction(sheet, { amount: '500', description: 'Coffee', category: 'Food' });
+    await sheet.locator('button[type="submit"]').tap();
+    await trigger(sheet).tap();
+    await expect(layer(page)).toBeVisible();
+    // Frame by frame while the sheet leaves: is the list or calendar on screen?
+    await sheet.evaluate((el) => {
+      const w = window as unknown as { above: boolean[] };
+      w.above = [];
+      const look = () => {
+        if (!el.isConnected) return;
+        if (new DOMMatrix(getComputedStyle(el).transform).m42 > 0) w.above.push(!!document.querySelector('[role=listbox], [role=grid]')?.checkVisibility({ visibilityProperty: true }));
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    answer();
+    await expect(sheet).toHaveCount(0);
+    const above = await page.evaluate(() => (window as unknown as { above: boolean[] }).above);
+    expect(above.length).toBeGreaterThan(5);
+    expect(above.filter(Boolean).length).toBeLessThan(3);
+    await expect(layer(page)).toHaveCount(0);
+    await pageReacts(page);
+  });
+}
