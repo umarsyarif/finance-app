@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import axios from '@/lib/axios';
 import { AddTransactionSheet } from '@/components/finance/add-transaction-sheet';
@@ -23,6 +23,10 @@ const toSavings: Transaction = {
     { id: 't2', amount: 4500, type: 'INCOME', wallet: { id: 'w2', name: 'Savings', currency: 'KRW' } },
   ] },
 } as unknown as Transaction;
+
+const toRupiah: Transaction = { ...toSavings, transfer: { ...toSavings.transfer!, transactions: [
+  toSavings.transfer!.transactions[0], { id: 't2', amount: 52000, wallet: { id: 'w3', name: 'Rupiah', currency: 'IDR' } },
+] } };
 
 const saved = vi.fn();
 function Add({ initialDraft }: { initialDraft?: TransactionDraft }) {
@@ -63,10 +67,13 @@ const sheet = () => document.querySelector('[data-sheet-body]');
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.spyOn(console, 'error').mockImplementation(() => {}); // the hook logs a failed save
   vi.mocked(axios.get).mockImplementation(async (url) => ({ data: { data: url === '/api/categories'
     ? { categories: [{ id: 'c1', name: 'Food', type: 'EXPENSE' }, { id: 'c2', name: 'Salary', type: 'INCOME' }] }
-    : { wallets: [{ id: 'w1', name: 'Cash', currency: 'KRW', isMain: true }, { id: 'w2', name: 'Savings', currency: 'KRW', isMain: false }] } } }));
+    : { wallets: [
+      { id: 'w1', name: 'Cash', currency: 'KRW', isMain: true },
+      { id: 'w2', name: 'Savings', currency: 'KRW', isMain: false },
+      { id: 'w3', name: 'Rupiah', currency: 'IDR', isMain: false },
+    ] } } }));
 });
 afterEach(async () => {
   cleanup();
@@ -125,7 +132,8 @@ describe('changing asks', () => {
   const transferChanges: Record<string, () => unknown> = {
     note: () => type('Note', 'For March'),
     amount: () => type('Amount', '100'),
-    'from wallet': () => pick('From wallet', 'Savings'),
+    'from wallet': () => pick('From wallet', 'Rupiah'),
+    'to wallet': () => pick('To wallet', 'Rupiah'),
     date: pickDay,
   };
 
@@ -142,6 +150,14 @@ describe('changing asks', () => {
     render(<Edit transaction={toSavings} />);
     await screen.findByLabelText('Amount');
     await transferChanges[what]();
+    close();
+    expect(question()).toBeVisible();
+  });
+
+  it('transfer received', async () => {
+    render(<Edit transaction={toRupiah} />);
+    await screen.findByLabelText('Amount');
+    type('Received (IDR)', '50000');
     close();
     expect(question()).toBeVisible();
   });
@@ -177,9 +193,11 @@ it('a failed save keeps the sheet open with the typed values, and closing still 
   type('Description', 'Lunch');
   type('Amount', '100');
   fireEvent.click(button('Food'));
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {}); // the hook logs a failed save
   vi.mocked(axios.post).mockRejectedValueOnce(new Error('down'));
   fireEvent.click(button('Save expense'));
   expect(await screen.findByRole('alert')).toHaveTextContent('Failed to submit transaction');
+  log.mockRestore();
   expect(screen.getByLabelText('Description')).toHaveValue('Lunch');
   expect(screen.getByLabelText('Amount')).toHaveValue(100);
   close();
@@ -192,4 +210,41 @@ it('a failed save keeps the sheet open with the typed values, and closing still 
   await waitFor(() => expect(sheet()).toBeNull());
   expect(question()).toBeNull();
   expect(saved).toHaveBeenCalledTimes(1);
+});
+
+it.each<[string, React.ReactNode, string, 'post' | 'patch']>([
+  ['transaction', <Add initialDraft={draft} />, 'Save expense', 'post'],
+  ['transfer', <Edit transaction={toSavings} />, 'Save transfer', 'patch'],
+])('a %s cannot be closed while it saves; saved, it closes by itself', async (_, ui, save, method) => {
+  render(ui);
+  await waitFor(() => expect(screen.getByLabelText('Amount')).not.toHaveValue(null));
+  type('Amount', '100');
+  let answer!: (value: unknown) => void;
+  vi.mocked(axios[method]).mockReturnValueOnce(new Promise((r) => { answer = r; }));
+  fireEvent.click(button(save));
+  await screen.findByRole('button', { name: 'Saving…' });
+  close();
+  expect(question()).toBeNull();
+  expect(sheet()).not.toBeNull();
+  await act(async () => answer({}));
+  expect(sheet()).toBeNull();
+  expect(saved).toHaveBeenCalledTimes(1);
+});
+
+it('a category that is added after its sheet was discarded does not mark the next one as changed', async () => {
+  render(<Add />);
+  fireEvent.click(await screen.findByRole('button', { name: 'New' }));
+  type('New category name', 'Books');
+  let answer!: (value: unknown) => void;
+  vi.mocked(axios.post).mockReturnValueOnce(new Promise((r) => { answer = r; }));
+  fireEvent.click(button('Add'));
+  close();
+  fireEvent.click(button('Discard'));
+  await waitFor(() => expect(question()).toBeNull());
+  fireEvent.click(button('open'));
+  await screen.findByLabelText('Amount');
+  await act(async () => answer({ data: { data: { category: { id: 'c9' } } } }));
+  close();
+  expect(question()).toBeNull();
+  expect(sheet()).toBeNull();
 });

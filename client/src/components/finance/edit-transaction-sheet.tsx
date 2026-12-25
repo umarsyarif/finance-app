@@ -18,7 +18,8 @@ export function EditTransactionSheet({
   onTransactionChange 
 }: EditTransactionSheetProps) {
   const [dirty, setDirty] = useState(false);
-  useEffect(() => setDirty(false), [isOpen]);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { setDirty(false); setSaving(false); }, [isOpen]);
   const onDirty = () => setDirty(true);
 
   const handleSuccess = () => {
@@ -33,10 +34,11 @@ export function EditTransactionSheet({
       title={transaction.transferId ? 'Edit transfer' : 'Edit transaction'}
       description="Change this transaction's details."
       dirty={dirty}
+      saving={saving}
     >
       {transaction.transferId
-        ? <TransferForm transaction={transaction} onSuccess={handleSuccess} onDirty={onDirty} />
-        : <TransactionForm transaction={transaction} onSuccess={handleSuccess} submitButtonText="Save changes" onDirty={onDirty} />}
+        ? <TransferForm transaction={transaction} onSuccess={handleSuccess} onDirty={onDirty} onSaving={setSaving} />
+        : <TransactionForm transaction={transaction} onSuccess={handleSuccess} submitButtonText="Save changes" onDirty={onDirty} onSaving={setSaving} />}
     </BottomSheet>
   );
 }

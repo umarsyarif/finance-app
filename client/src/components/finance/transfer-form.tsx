@@ -16,6 +16,7 @@ interface TransferFormProps {
   defaultWalletId?: string;
   onSuccess?: () => void;
   onDirty?: () => void; // the user changed something
+  onSaving?: (saving: boolean) => void;
 }
 
 // Prefill from a transfer row: the EXPENSE side is "from", the INCOME side is "to"
@@ -33,7 +34,7 @@ function initial(transaction?: Transaction) {
   };
 }
 
-export function TransferForm({ transaction, defaultWalletId, onSuccess, onDirty }: TransferFormProps) {
+export function TransferForm({ transaction, defaultWalletId, onSuccess, onDirty, onSaving }: TransferFormProps) {
   const { wallets, loading, error } = useWallets();
   const start = initial(transaction);
   const [fromWalletId, setFrom] = useState(start?.fromWalletId ?? '');
@@ -85,6 +86,7 @@ export function TransferForm({ transaction, defaultWalletId, onSuccess, onDirty 
       note: note.trim() || undefined,
     };
     setSaving(true);
+    onSaving?.(true); // not in an effect: switching the type removes this form while its save goes on
     try {
       if (transaction?.transferId) await axios.patch(`/api/transfers/${transaction.transferId}`, body);
       else await axios.post('/api/transfers', body);
@@ -93,6 +95,7 @@ export function TransferForm({ transaction, defaultWalletId, onSuccess, onDirty 
       setSubmitError((isAxiosError(err) && err.response?.data?.message) || "Couldn't save the transfer. Try again.");
     } finally {
       setSaving(false);
+      onSaving?.(false);
     }
   };
 

@@ -1,4 +1,4 @@
-// Scenarios SH1–SH25 (see SCENARIOS.md)
+// Scenarios SH1–SH27 (see SCENARIOS.md)
 import { type Locator, type Page } from '@playwright/test';
 import { test, expect, api, signUp, seedWallet, seedCategory, seedTx, thisMonth, openAddSheet, fillTransaction, saveButton, touchDrag } from './helpers';
 
@@ -462,6 +462,50 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       await expect(page.locator('#root').getByText('Coffee')).toBeVisible();
       expect(posts).toHaveLength(1);
     });
+
+    test('a tap that closes the calendar presses nothing under it', async ({ page }) => {
+      const sheet = await openOnHome(page, 'sh20');
+      const posts: string[] = [];
+      page.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/api/transactions')) posts.push(r.url()); });
+      await fillTransaction(sheet, { amount: '500', description: 'Coffee', category: 'Food' });
+      const date = sheet.locator('button[aria-haspopup="dialog"]');
+      const calendar = page.getByRole('grid');
+      const targets = await Promise.all([saveButton(sheet), sheet.getByRole('button', { name: 'Close' }), date].map(middle));
+      for (const at of targets) {
+        await date.tap();
+        await expect(calendar).toBeInViewport();
+        await press(page, at);
+        await expect(calendar).toHaveCount(0);
+        await page.waitForTimeout(300); // long enough for what must not happen
+        await expect(calendar).toHaveCount(0);
+        await expect(sheet).toBeVisible();
+        await expect(question(page)).toHaveCount(0);
+        expect(posts).toEqual([]);
+      }
+      // The calendar itself works, with a finger and with the keyboard
+      await date.tap();
+      const month = await calendar.getAttribute('aria-label');
+      await page.getByRole('button', { name: /previous month/i }).tap();
+      await expect(calendar).not.toHaveAttribute('aria-label', month!);
+      await calendar.getByRole('button').filter({ hasText: /^15$/ }).tap();
+      await expect(date).toContainText('15');
+      await page.getByLabel('Time', { exact: true }).fill('07:45');
+      await expect(date).toContainText('07:45');
+      await calendar.getByRole('button').filter({ hasText: /^15$/ }).focus();
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('Enter');
+      await expect(date).toContainText('16');
+      await page.keyboard.press('Escape');
+      await expect(calendar).toHaveCount(0);
+      await expect(sheet).toBeVisible();
+      await expect(question(page)).toHaveCount(0);
+      await expect(date).toBeFocused();
+
+      await press(page, targets[0]);
+      await expect(sheet).toHaveCount(0);
+      await expect(page.locator('#root').getByText('Coffee')).toBeVisible();
+      expect(posts).toHaveLength(1);
+    });
   });
 }
 
@@ -523,11 +567,11 @@ test('SH22 Back on a changed form moves neither the sheet nor the page; Back on 
       await expect(question(page)).toBeVisible();
       await page.waitForTimeout(300);
     })).toBe(0);
-    expect(await sheetEntry(page)).toBeDefined();
+    await expect.poll(() => sheetEntry(page)).toBeDefined();
     await page.goBack();
     await expect(question(page)).toHaveCount(0);
     await expect(title(sheet)).toHaveValue('Coffee');
-    expect(await sheetEntry(page)).toBeDefined();
+    await expect.poll(() => sheetEntry(page)).toBeDefined();
   }
   expect(await scroller.evaluate((el) => el.scrollTop)).toBe(200);
   expect(await page.evaluate(() => (window as unknown as { navs: string[] }).navs)).toEqual([]);
@@ -621,3 +665,110 @@ test('SH25 an edited transaction asks; "Discard" returns to its unchanged detail
   await expect(sheet).toHaveCount(0);
   await expect(question(page)).toHaveCount(0);
 });
+
+test('SH26 Back on a changed form returns to the entry of the tap that opened it, and leaves no other', async ({ page }) => {
+  await page.addInitScript(() => { // hears a Back before the app does
+    const w = window as unknown as { onPop?: () => void };
+    window.addEventListener('popstate', () => { const run = w.onPop; w.onPop = undefined; run?.(); }, true);
+  });
+  const sheet = await openOnHome(page, 'sh26');
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  // The page's own entry, seen by its number, and what is ahead of it: one sheet's entry, never more
+  const place = () => page.evaluate(() => [window.history.length, window.history.state?.idx, window.history.state?.sheet, window.history.state?.depth]);
+  let length: unknown;
+  for (let i = 0; i < 3; i++) {
+    await openAddSheet(page);
+    await settledOpen(sheet);
+    await title(sheet).fill('Coffee');
+    const opened = await place();
+    length ??= opened[0];
+    expect(opened[0]).toBe(length);
+    for (const back of [
+      () => page.goBack(),
+      // Twice, so quickly that the second gets in before the step forward. Once is enough for these.
+      () => page.evaluate(() => { (window as unknown as { onPop?: () => void }).onPop = () => window.history.back(); window.history.back(); }),
+      () => page.evaluate(() => { window.history.back(); window.history.back(); }),
+    ].slice(0, i ? 1 : undefined)) {
+      await back();
+      await expect(question(page)).toBeVisible();
+      await expect.poll(place).toEqual(opened);
+      await page.waitForTimeout(200);
+      expect(await place()).toEqual(opened);
+      await answer(page, 'Keep editing');
+      await expect(question(page)).toHaveCount(0);
+      await expect(title(sheet)).toHaveValue('Coffee');
+      await expect(page).toHaveURL((url) => url.pathname === '/');
+    }
+    await page.goBack();
+    await answer(page, 'Discard');
+    await expect(sheet).toHaveCount(0);
+    await expect.poll(place).toEqual([length, opened[1], undefined, undefined]);
+  }
+  await page.goBack();
+  await expect(page).toHaveURL(/\/transactions$/);
+});
+
+for (const kind of ['transaction', 'transfer'] as const) {
+  test(`SH27 a ${kind} that is being saved cannot be closed; after a failure it can, with its text`, async ({ page }) => {
+    const sheet = await openOnHome(page, 'sh27');
+    await seedWallet(page, 'KRW', 1000, 'Savings', false);
+    await page.reload();
+    await openAddSheet(page);
+    await settledOpen(sheet);
+    const answers: ((ok: boolean) => void)[] = [];
+    await page.route(`**/api/${kind}s`, async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      const ok = await new Promise<boolean>((r) => { answers.push(r); });
+      return ok ? route.fallback() : route.fulfill({ status: 500, json: { message: 'Down' } });
+    });
+    if (kind === 'transfer') {
+      await sheet.getByRole('button', { name: 'Transfer', exact: true }).tap();
+      await sheet.getByRole('combobox', { name: 'To wallet' }).tap();
+      await page.getByRole('option', { name: 'Savings' }).tap();
+      await expect(page.getByRole('listbox')).toHaveCount(0);
+      await sheet.getByLabel('Amount').fill('500');
+    } else {
+      await fillTransaction(sheet, { amount: '500', description: 'Coffee', category: 'Food' });
+    }
+    const save = sheet.locator('button[type="submit"]');
+    const opened = await sheetEntry(page);
+    const closings = [
+      () => sheet.getByRole('button', { name: 'Close' }).tap(),
+      () => page.keyboard.press('Escape'),
+      () => page.touchscreen.tap(200, 20),
+      () => dragHeader(sheet, 0.6),
+      async () => { await page.goBack(); },
+    ];
+    await save.tap();
+    await expect(save).toHaveText('Saving…');
+    for (const close of closings) {
+      await close();
+      await page.waitForTimeout(300);
+      await expect(question(page)).toHaveCount(0);
+      await settledOpen(sheet);
+      await expect.poll(() => sheetEntry(page)).toBe(opened);
+    }
+    answers.shift()!(false);
+    await expect(sheet.getByRole('alert')).toHaveText('Down');
+    await expect(sheet.getByLabel('Amount')).toHaveValue('500');
+    for (const close of closings) {
+      await close();
+      await answer(page, 'Keep editing');
+      await expect(question(page)).toHaveCount(0);
+    }
+    await expect(sheet.getByLabel('Amount')).toHaveValue('500');
+    await expect.poll(() => sheetEntry(page)).toBe(opened);
+
+    await save.tap();
+    await expect.poll(() => answers.length).toBe(1);
+    // Another type takes the form away, not its save
+    await sheet.getByRole('button', { name: kind === 'transfer' ? 'Expense' : 'Transfer', exact: true }).tap();
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    await expect(question(page)).toHaveCount(0);
+    answers.shift()!(true);
+    await expect(sheet).toHaveCount(0);
+    await pageReacts(page);
+  });
+}

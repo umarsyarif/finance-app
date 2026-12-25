@@ -11,16 +11,25 @@ let reduced: boolean;
 let nav: ReturnType<typeof useAppNavigate>;
 const setOpen: Record<string, (open: boolean) => void> = {};
 const onOpenChange = vi.fn();
-const pops = vi.fn();
+const pops = vi.fn(); // the popstate events that the rest of the app hears
+// All of them: this listener is added before the app's own, which may keep one to itself
+const allPops = vi.hoisted(() => {
+  const seen = { count: 0, next: undefined as (() => void) | undefined };
+  window.addEventListener('popstate', () => { seen.count++; seen.next?.(); seen.next = undefined; }, true);
+  return seen;
+});
+const setSaving: Record<string, (saving: boolean) => void> = {};
 
 function Sheet({ name, start, dirty }: { name: string; start: boolean; dirty: boolean }) {
   const [open, set] = useState(start);
   const [typed, setTyped] = useState('');
+  const [saving, setSavingState] = useState(false);
+  setSaving[name] = setSavingState;
   setOpen[name] = set;
   return (
     <>
       <button onClick={() => set(true)}>{`open ${name}`}</button>
-      <BottomSheet open={open} onOpenChange={(o) => { onOpenChange(o); set(o); }} title={open ? `${name} title` : ''} dirty={dirty}>
+      <BottomSheet open={open} onOpenChange={(o) => { onOpenChange(o); set(o); }} title={open ? `${name} title` : ''} dirty={dirty} saving={saving}>
         {open && <><p>{`${name} content`}</p><input aria-label={`${name} field`} defaultValue="" onChange={(e) => setTyped(e.target.value)} />{typed}</>}
       </BottomSheet>
     </>
@@ -42,6 +51,18 @@ const browserBack = () => act(async () => {
   window.history.back();
   await vi.waitFor(() => expect(pops.mock.calls.length).toBeGreaterThan(before));
 });
+// Back past a sheet that stays open: it returns to the sheet's own entry, and the app hears nothing of it
+const backAndStay = async (steps = 1) => {
+  const [id, length, heard, before] = [sheetId(), window.history.length, pops.mock.calls.length, allPops.count];
+  await act(async () => {
+    window.history.go(-steps);
+    await vi.waitFor(() => expect(allPops.count).toBeGreaterThan(before + 1));
+    await new Promise((r) => setTimeout(r, 20));
+  });
+  expect(sheetId()).toBe(id);
+  expect(window.history.length).toBe(length);
+  expect(pops.mock.calls.length).toBe(heard);
+};
 
 beforeEach(async () => {
   reduced = false;
@@ -262,7 +283,7 @@ describe('unsaved changes', () => {
     X: () => press('Close'),
     Escape: () => fireEvent.keyDown(document.activeElement!, { key: 'Escape' }),
     'outside tap': () => fireEvent.pointerDown(document.querySelector('[data-sheet-backdrop]')!),
-    'browser Back': browserBack,
+    'browser Back': () => backAndStay(),
   };
   const dirty = async () => {
     show(['one'], ['one'], ['one']);
@@ -298,12 +319,12 @@ describe('unsaved changes', () => {
     expect(window.location.pathname).toBe('/below');
   });
 
-  it('after Keep editing, browser Back asks again', async () => { // the history entry was put back
+  it('after Keep editing, browser Back asks again', async () => {
     await dirty();
-    await browserBack();
+    await backAndStay();
     press('Keep editing');
     await waitFor(() => expect(question()).toBeNull());
-    await browserBack();
+    await backAndStay();
     expect(question()).toBeVisible();
     kept();
     expect(window.location.pathname).toBe('/page');
@@ -311,11 +332,11 @@ describe('unsaved changes', () => {
 
   it('browser Back while it asks means Keep editing, and the next Back asks again', async () => {
     await dirty();
-    await browserBack();
-    await browserBack();
+    await backAndStay();
+    await backAndStay();
     await waitFor(() => expect(question()).toBeNull());
     kept();
-    await browserBack();
+    await backAndStay();
     expect(question()).toBeVisible();
     kept();
   });
@@ -368,12 +389,121 @@ describe('unsaved changes', () => {
     act(() => setOpen.one(true));
     await settledOpen();
     type();
-    await act(async () => { window.history.go(-2); await vi.waitFor(() => expect(pops).toHaveBeenCalled()); });
+    await backAndStay(2);
     expect(dialog('two')).toBeNull();
     expect(question()).toBeVisible();
     expect(dialog()).not.toBeNull();
     expect(sheetId()).toBeDefined();
     expect(window.location.pathname).toBe('/page');
+  });
+});
+
+describe('while the sheet returns to its entry after Back', () => {
+  beforeEach(() => { reduced = true; });
+  const question = () => screen.queryByRole('alertdialog', { name: 'Discard changes?' });
+  // Runs `meanwhile` right after Back has landed, with the step forward on its way
+  const during = async (meanwhile: () => void, open = ['one'], dirty = ['one']) => {
+    show(open, ['one', 'two'], dirty);
+    await waitFor(() => expect(y(open.at(-1))).toBe(0));
+    await act(async () => {
+      const landed = new Promise<void>((done) => {
+        allPops.next = () => queueMicrotask(() => { meanwhile(); done(); });
+      });
+      window.history.back();
+      await landed;
+    });
+  };
+
+  it('a second Back does not lose the text and does not show the page below', async () => {
+    const paths: (string | null)[] = [];
+    show(['one'], ['one'], ['one']);
+    await settledOpen();
+    const id = sheetId();
+    const watch = new MutationObserver(() => paths.push(screen.getByTestId('path').textContent));
+    watch.observe(screen.getByTestId('path'), { childList: true, characterData: true, subtree: true });
+    await act(async () => { window.history.back(); window.history.back(); await new Promise((r) => setTimeout(r, 100)); });
+    watch.disconnect();
+    expect(sheetId()).toBe(id);
+    expect(window.location.pathname).toBe('/page');
+    expect(paths).toEqual([]);
+    expect(dialog()).not.toBeNull();
+    expect(question()).toBeVisible();
+  });
+
+  it('the parent closing it leaves no entry behind', async () => {
+    await during(() => setOpen.one(false));
+    expect(dialog()).toBeNull();
+    await act(() => new Promise((r) => setTimeout(r, 60)));
+    expect(sheetId()).toBeUndefined();
+    expect(window.location.pathname).toBe('/page');
+    await browserBack();
+    expect(window.location.pathname).toBe('/below');
+  });
+
+  it('the parent closing it leaves the sheet below open', async () => {
+    await during(() => setOpen.two(false), ['one', 'two'], ['two']);
+    await act(() => new Promise((r) => setTimeout(r, 60)));
+    expect(dialog('two')).toBeNull();
+    expect(dialog()).not.toBeNull();
+    expect(sheetId()).toBeDefined();
+    await browserBack();
+    expect(dialog()).toBeNull();
+    expect(window.location.pathname).toBe('/page');
+  });
+
+  it('navigating waits for it, and then leaves no entry behind', async () => {
+    await during(() => nav.go('/profile'));
+    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/profile'));
+    expect(dialog()).toBeNull();
+    expect(sheetId()).toBeUndefined();
+    await browserBack();
+    expect(window.location.pathname).toBe('/page');
+    expect(sheetId()).toBeUndefined();
+  });
+
+  it('another sheet opening waits for it, and gets its entry on top', async () => {
+    await during(() => setOpen.two(true));
+    await act(() => new Promise((r) => setTimeout(r, 60)));
+    expect(dialog('two')).not.toBeNull();
+    await browserBack();
+    expect(dialog('two')).toBeNull();
+    expect(dialog()).not.toBeNull();
+    expect(sheetId()).toBeDefined();
+  });
+
+  it('waits no longer than 500ms for a step that never lands', async () => {
+    vi.spyOn(window.history, 'go').mockImplementation((n) => { if (n === 1) return; window.History.prototype.go.call(window.history, n); });
+    await during(() => nav.go('/profile'));
+    expect(screen.getByTestId('path')).toHaveTextContent('/page');
+    await act(() => new Promise((r) => setTimeout(r, 600)));
+    expect(screen.getByTestId('path')).toHaveTextContent('/profile');
+    expect(dialog()).toBeNull();
+    expect(sheetId()).toBeUndefined();
+    await browserBack();
+    expect(window.location.pathname).toBe('/page');
+  });
+});
+
+describe('while it saves', () => {
+  beforeEach(() => { reduced = true; });
+  it.each(['X', 'Escape', 'outside tap', 'browser Back'])('%s does nothing, and works again after a failed save', async (way) => {
+    const closeBy: Record<string, () => unknown> = {
+      X: () => fireEvent.click(screen.getByRole('button', { name: 'Close' })),
+      Escape: () => fireEvent.keyDown(document.activeElement!, { key: 'Escape' }),
+      'outside tap': () => fireEvent.pointerDown(document.querySelector('[data-sheet-backdrop]')!),
+      'browser Back': () => backAndStay(),
+    };
+    show(['one'], ['one'], ['one']);
+    await settledOpen();
+    await calm();
+    act(() => setSaving.one(true));
+    await closeBy[way]();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(dialog()).not.toBeNull();
+    expect(y()).toBe(0);
+    act(() => setSaving.one(false));
+    await closeBy[way]();
+    expect(screen.getByRole('alertdialog', { name: 'Discard changes?' })).toBeVisible();
   });
 });
 
@@ -447,6 +577,17 @@ describe('touch', () => {
     await settledOpen();
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(sheetId()).toBeDefined();
+  });
+
+  it('dragged closed while it saves, it settles open without asking', async () => {
+    show();
+    await settledOpen();
+    act(() => setSaving.one(true));
+    drag(header(), [[100, 200, 20], [100, 400, 20]]);
+    end(header(), 400);
+    await settledOpen();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 
   it('discarded, it slides away and cannot be caught', async () => {

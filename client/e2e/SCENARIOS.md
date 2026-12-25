@@ -186,8 +186,11 @@ regression suite `app.e2e.ts`.
 | SH18 | Back while the Wallet list or the calendar is open in a sheet | Both close, and the page reacts to taps |
 | SH19 | A slow save completes while the Wallet list or the calendar is open | The list or calendar does not stay on screen while the sheet leaves; the page reacts to taps |
 | SH20 | With the Wallet list open, hold a finger 250ms on Save, a type chip, Amount and the list's own button, with and without reduced motion | Only the list closes: nothing is saved, switched or focused; choosing from the list works by touch and keyboard, and the next tap on Save saves once |
+| SH20 | The same with the calendar open: Save, X and the date button; then its month arrow, a day, the time, the keyboard and Escape | Only the calendar closes: nothing is saved or asked; its controls work, and the next tap on Save saves once |
 | SH21 | A bill: tap Save and look at Delete while it runs; then delete it slowly | Delete is unavailable during a save; "Delete bill?" stays, with both buttons unavailable, until the delete is done |
 | SH22 | Changed form over a scrolled page: Back, Back on the question, twice; then Back, "Discard", Back | The first Back asks, the second keeps editing; the sheet and the page do not move and no page transition runs; after "Discard" one Back leaves the page |
 | SH23 | Changed form with the Wallet list or the calendar open: Back, then each answer | The question is on top and both answers work; the page reacts to taps |
 | SH24 | Close after choosing a wallet, a day, or Transfer; close a sheet filled from a bill | The first three ask, the last does not |
 | SH25 | Change a transaction in the Edit sheet, X, "Discard", Edit again | Its details are unchanged; the untouched Edit sheet closes without asking |
+| SH26 | Changed form: Back, also twice in quick succession, "Keep editing", Back, "Discard"; three times | The text stays; the history returns to the entry made by the tap that opened the sheet, and never grows; after "Discard" one Back leaves the page |
+| SH27 | Slow save of a transaction or transfer: X, Escape, a tap outside, drag down, Back; let it fail and close; save again, switch the type and let it succeed | Nothing closes or asks while it saves; after the failure each way asks and the values are there; the success closes the sheet |

@@ -25,6 +25,7 @@ interface TransactionFormProps {
   defaultWalletId?: string;
   initialDraft?: TransactionDraft;
   onDirty?: () => void; // the user changed something, or a photo filled the form
+  onSaving?: (saving: boolean) => void;
 }
 
 const CURRENCY_SYMBOL: Record<string, string> = { KRW: '₩', IDR: 'Rp' };
@@ -53,6 +54,7 @@ export function TransactionForm({
   defaultWalletId,
   initialDraft,
   onDirty,
+  onSaving,
 }: TransactionFormProps) {
   const [type, setType] = useState<TransactionType | 'TRANSFER'>(initialDraft?.type ?? initialType ?? transaction?.type ?? 'EXPENSE');
   const [newCategory, setNewCategory] = useState<string | null>(null);
@@ -80,6 +82,9 @@ export function TransactionForm({
     refetchCategories,
   } = useTransactionForm({ type: type === 'TRANSFER' ? undefined : type, transaction, onSuccess, defaultWalletId });
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => onSaving?.(isSubmitting), [isSubmitting]);
+
   // Prefill once (e.g. from a bill reminder); the user still taps Save
   useEffect(() => {
     if (initialDraft) applyDraft(initialDraft);
@@ -106,7 +111,7 @@ export function TransactionForm({
     if (type === 'TRANSFER') return;
     const response = await axios.post('/api/categories', { name, type });
     await refetchCategories();
-    changeField('categoryId', response.data.data.category.id);
+    updateField('categoryId', response.data.data.category.id); // typing its name already counted as a change
     setNewCategory(null);
   };
 
@@ -188,7 +193,7 @@ export function TransactionForm({
       </div>
 
       {type === 'TRANSFER' ? (
-        <TransferForm defaultWalletId={defaultWalletId} onSuccess={onSuccess} onDirty={onDirty} />
+        <TransferForm defaultWalletId={defaultWalletId} onSuccess={onSuccess} onDirty={onDirty} onSaving={onSaving} />
       ) : (
       <form onSubmit={submitForm} className="space-y-6">
       <div role="status" aria-live="polite">

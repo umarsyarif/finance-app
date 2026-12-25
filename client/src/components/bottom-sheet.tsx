@@ -11,12 +11,13 @@ interface BottomSheetProps {
   title: string;
   description?: string; // for screen readers; the title when omitted
   dirty?: boolean; // it holds unsaved input: ask before the user closes it
+  saving?: boolean; // a save is running: the user cannot close it
   children: React.ReactNode;
 }
 
 // The app's one bottom sheet: drag it by its header, or by its content when that is scrolled to the top. Closing
 // animates first and calls onOpenChange(false) at the end, because a sheet can be caught on its way down.
-export function BottomSheet({ open, onOpenChange, title, description = title, dirty = false, children }: BottomSheetProps) {
+export function BottomSheet({ open, onOpenChange, title, description = title, dirty = false, saving = false, children }: BottomSheetProps) {
   // Stays on the page until the closing animation ends
   const [present, setPresent] = useState(open);
   const [asking, setAsking] = useState(false); // "Discard changes?" is open
@@ -30,8 +31,8 @@ export function BottomSheet({ open, onOpenChange, title, description = title, di
   // Parents clear the title and content as they close the sheet; it leaves with what it had
   const shown = useRef({ title, description, children, key: 0 });
   if (open) shown.current = { title, description, children, key: opening.count };
-  const latest = useRef({ open, onOpenChange, dirty, asking });
-  latest.current = { open, onOpenChange, dirty, asking };
+  const latest = useRef({ open, onOpenChange, dirty, saving, asking });
+  latest.current = { open, onOpenChange, dirty, saving, asking };
 
   const [panel, setPanel] = useState<HTMLElement | null>(null);
   const backdrop = useRef<HTMLDivElement>(null);
@@ -46,22 +47,22 @@ export function BottomSheet({ open, onOpenChange, title, description = title, di
     };
     // Every close by the user comes through here. The parent, signing out and navigating never ask.
     const mayClose = () => {
-      const unsaved = latest.current.open && latest.current.dirty;
-      if (unsaved) setAsking(true);
-      return !unsaved;
+      if (!latest.current.open) return true;
+      if (latest.current.saving) return false;
+      if (latest.current.dirty) setAsking(true);
+      return !latest.current.dirty;
     };
     opener.current = document.activeElement as HTMLElement | null;
     const mine = createSheetMotion(panel, backdrop.current, gone, mayClose);
     motion.current = mine;
-    let release!: () => void;
-    const enterHistory = () => {
-      release = openSheetEntry(() => {
-        if (latest.current.asking) setAsking(false); // Back answers like Escape: keep editing
-        else if (mayClose()) return gone(); // at once, iOS has already animated
-        enterHistory();
-      }, gone);
-    };
-    enterHistory();
+    const release = openSheetEntry(() => {
+      if (latest.current.asking) setAsking(false); // Back answers like Escape: keep editing
+      else if (mayClose()) {
+        gone(); // at once, iOS has already animated
+        return false;
+      }
+      return true;
+    }, gone);
     return () => {
       motion.current = null;
       mine.destroy();
@@ -93,17 +94,13 @@ export function BottomSheet({ open, onOpenChange, title, description = title, di
     return () => listeners.abort();
   }, [panel]);
 
-  // Radix gives a tap outside a non-modal popover to the sheet as well. It should close only the calendar.
-  // Any popover trigger in a sheet that stays expanded would block taps outside.
-  const popoverOpen = () => !!panel?.querySelector('[aria-haspopup="dialog"][aria-expanded="true"]');
-
   return (
     <Dialog.Root open={present} onOpenChange={() => motion.current?.close()}>
       <Dialog.Portal>
         <Dialog.Overlay ref={backdrop} data-sheet-backdrop className="fixed inset-0 z-50 touch-none bg-black/50" />
         <Dialog.Content
           ref={setPanel}
-          onPointerDownOutside={(e) => { if (popoverOpen() || motion.current?.isOpening()) e.preventDefault(); }}
+          onPointerDownOutside={(e) => { if (motion.current?.isOpening()) e.preventDefault(); }}
           onCloseAutoFocus={(e) => { e.preventDefault(); opener.current?.focus({ preventScroll: true }); }}
           // after: fills the gap below while the sheet is pulled above fully open
           className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92vh] max-w-[480px] flex-col rounded-t-[28px] border-t bg-background shadow-lg outline-none will-change-transform after:absolute after:inset-x-0 after:top-[calc(100%-2px)] after:h-screen after:bg-background"

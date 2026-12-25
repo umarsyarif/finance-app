@@ -14,7 +14,8 @@ interface AddTransactionSheetProps {
 // Opened from the bottom bar's Add button
 export function AddTransactionSheet({ open, onOpenChange, onTransactionChange, defaultWalletId, initialDraft }: AddTransactionSheetProps) {
   const [dirty, setDirty] = useState(false);
-  useEffect(() => setDirty(false), [open]);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { setDirty(false); setSaving(false); }, [open]);
 
   const handleSuccess = () => {
     onTransactionChange?.();
@@ -22,8 +23,8 @@ export function AddTransactionSheet({ open, onOpenChange, onTransactionChange, d
   };
 
   return (
-    <BottomSheet open={open} onOpenChange={onOpenChange} title="Add transaction" description="Record an expense or income." dirty={dirty}>
-      <TransactionForm onSuccess={handleSuccess} defaultWalletId={defaultWalletId} initialDraft={initialDraft} onDirty={() => setDirty(true)} />
+    <BottomSheet open={open} onOpenChange={onOpenChange} title="Add transaction" description="Record an expense or income." dirty={dirty} saving={saving}>
+      <TransactionForm onSuccess={handleSuccess} defaultWalletId={defaultWalletId} initialDraft={initialDraft} onDirty={() => setDirty(true)} onSaving={setSaving} />
     </BottomSheet>
   );
 }
