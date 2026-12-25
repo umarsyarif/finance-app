@@ -83,10 +83,10 @@ export function Wallets() {
     }
   };
 
-  const loading = (walletsLoading && wallets.length === 0) || (categoriesLoading && categories.length === 0);
-  // A failed refresh keeps the list; only a tab with nothing to show is replaced by the error
-  const error = tab === 'wallets' ? walletsError : categoriesError;
-  const empty = (tab === 'wallets' ? wallets : categories).length === 0;
+  // Per tab. A failed refresh keeps the list; only a tab with nothing to show is replaced by the error
+  const [loading, error, empty] = tab === 'wallets'
+    ? [walletsLoading, walletsError, wallets.length === 0]
+    : [categoriesLoading, categoriesError, categories.length === 0];
 
   return (
     <>

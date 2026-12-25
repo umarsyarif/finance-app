@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, renderHook, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import axios from '@/lib/axios';
 import Bills from '@/pages/Bills';
+import { useBills } from '@/hooks/use-bills';
 import { AppLayout } from '@/components/app-layout';
 
 vi.mock('@/lib/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
@@ -94,6 +95,28 @@ describe('Bills page', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load bills");
     expect(screen.getByRole('button', { name: 'Rent' })).toBeInTheDocument();
+  });
+
+  it('a retry after a failed first load does not claim there are no bills', async () => {
+    vi.mocked(axios.get).mockRejectedValueOnce(new Error('down')).mockReturnValueOnce(new Promise(() => {}));
+    const { result, rerender } = renderHook(({ k }) => useBills(k), { initialProps: { k: 0 } });
+    await waitFor(() => expect(result.current.error).toBe("Couldn't load bills"));
+    rerender({ k: 1 });
+    expect(result.current.error).toBe("Couldn't load bills"); // the page shows this instead of "No bills yet"
+  });
+
+  it('a slow older refresh does not bring back old bills', async () => {
+    serve([bill()]);
+    const { result, rerender } = renderHook(({ k }) => useBills(k), { initialProps: { k: 0 } });
+    await waitFor(() => expect(result.current.bills).toHaveLength(1));
+    let release: () => void = () => {};
+    vi.mocked(axios.get).mockReturnValueOnce(new Promise((r) => { release = () => r({ data: { data: { bills: [bill()] } } }); }));
+    rerender({ k: 1 });
+    serve([]);
+    rerender({ k: 2 });
+    await waitFor(() => expect(result.current.bills).toEqual([]));
+    await act(async () => release());
+    expect(result.current.bills).toEqual([]);
   });
 
   it('filters wallets by currency and clears a mismatched wallet', async () => {

@@ -112,7 +112,7 @@ export function TransactionsList({ walletId, month, year, currentDate, onMonthCh
   // A refresh keeps the list on screen; another wallet or month is different data, so it gets the skeleton
   const listKey = `${walletId}-${year}-${month}`;
   const shownKey = useRef<string | null>(null);
-  if (!loading) shownKey.current = listKey;
+  if (!loading) shownKey.current = error && transactions.length === 0 ? null : listKey; // after an error, Try again shows it too
   const [selected, setSelected] = useState<Transaction | null>(null);
   const [query, setQuery] = useState('');
   const [type, setType] = useState<TypeFilter>('ALL');
@@ -169,7 +169,7 @@ export function TransactionsList({ walletId, month, year, currentDate, onMonthCh
 
       <FilterChips label="Transaction type" options={typeOptions(typeCounts(searched))} value={type} onChange={setType} />
 
-      {loading && (transactions.length === 0 || shownKey.current !== listKey) ? (
+      {loading && shownKey.current !== listKey ? (
         <Loading><DayListSkeleton /></Loading>
       ) : error && transactions.length === 0 ? (
         <div className="space-y-4 py-8 text-center">

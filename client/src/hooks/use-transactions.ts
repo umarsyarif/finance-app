@@ -68,8 +68,8 @@ export function useTransactions(options: UseTransactionsOptions = {}): UseTransa
   const { limit = 10, walletId, walletIds, enabled = true, categoryId, month, year, refreshKey } = options;
   const { isOnline, saveOfflineData, getOfflineData } = useOffline();
   const latestRequest = useRef(0);
-  // The query whose rows are in state, and how many pages of it
-  const shown = useRef({ query: '', pages: 0 });
+  // The query whose result is in state and how many pages of it (0: it failed, no rows). outdated: a refresh of it failed
+  const shown = useRef({ query: '', pages: 0, outdated: false });
   const inFlight = useRef({ refresh: false, more: false });
 
   const query = new URLSearchParams({ limit: limit.toString() });
@@ -84,9 +84,10 @@ export function useTransactions(options: UseTransactionsOptions = {}): UseTransa
   const cacheKey = `transactions?${query.toString()}`;
 
   const fetchTransactions = async (more = false) => {
-    const sameQuery = shown.current.query === cacheKey;
-    // A refresh and "Load more" that overlap become one refresh with the extra page, so neither gets lost
-    const append = more && sameQuery && !inFlight.current.refresh;
+    const sameQuery = shown.current.query === cacheKey && shown.current.pages > 0;
+    // A refresh and "Load more" that overlap become one refresh with the extra page, so neither gets lost.
+    // Same after a failed refresh: the next page may have shifted against the outdated rows
+    const append = more && sameQuery && !inFlight.current.refresh && !shown.current.outdated;
     const wantsMore = sameQuery && (more || inFlight.current.more);
     let pages = sameQuery ? shown.current.pages + (wantsMore ? 1 : 0) : 1;
     // ponytail: past 1000 rows a refresh shortens the list to 1000 (Load more gets the rest); fetch in chunks if a month ever has that many
@@ -102,13 +103,16 @@ export function useTransactions(options: UseTransactionsOptions = {}): UseTransa
 
       // Offline: keep the rows on screen, or show what was cached for this exact query (first page only)
       if (!isOnline && !append) {
-        if (sameQuery) return;
+        if (sameQuery) {
+          shown.current.outdated = true;
+          return;
+        }
         const cachedTransactions = getOfflineData(cacheKey);
         if (cachedTransactions && cachedTransactions.length > 0) {
           setTransactions(cachedTransactions);
           setTotalCount(cachedTransactions.length);
           setHasMore(false);
-          shown.current = { query: cacheKey, pages: 1 };
+          shown.current = { query: cacheKey, pages: 1, outdated: true };
           return;
         }
       }
@@ -144,7 +148,7 @@ export function useTransactions(options: UseTransactionsOptions = {}): UseTransa
       }));
 
       setTransactions((prev) => (append ? [...prev, ...transformedTransactions] : transformedTransactions));
-      shown.current = { query: cacheKey, pages };
+      shown.current = { query: cacheKey, pages, outdated: false };
       setTotalCount(data.pagination?.total || 0);
       setHasMore(pages * limit < (data.pagination?.total || 0));
 
@@ -159,8 +163,9 @@ export function useTransactions(options: UseTransactionsOptions = {}): UseTransa
         return;
       }
       const message = err.response?.data?.message || 'Failed to fetch transactions';
-      if (sameQuery) {
+      if (sameQuery && transactions.length > 0) {
         // A failed refresh keeps the rows already on screen
+        shown.current.outdated = true;
         setError(message);
         return;
       }
@@ -171,14 +176,14 @@ export function useTransactions(options: UseTransactionsOptions = {}): UseTransa
         setTransactions(cachedTransactions);
         setTotalCount(cachedTransactions.length);
         setHasMore(false);
-        shown.current = { query: cacheKey, pages: 1 };
+        shown.current = { query: cacheKey, pages: 1, outdated: true };
         setError('Using cached data - some information may be outdated');
       } else {
         // Don't keep showing the previous query's rows (e.g. last month's) under this one
         setTransactions([]);
         setTotalCount(0);
         setHasMore(false);
-        shown.current = { query: '', pages: 0 };
+        shown.current = { query: cacheKey, pages: 0, outdated: true };
         setError(message);
       }
     } finally {
@@ -198,7 +203,8 @@ export function useTransactions(options: UseTransactionsOptions = {}): UseTransa
 
   return {
     transactions,
-    loading,
+    // Also true in the render where the query just changed, before its request starts
+    loading: loading || shown.current.query !== cacheKey,
     error,
     refetch: () => { fetchTransactions(); },
     loadMore: () => { fetchTransactions(true); },

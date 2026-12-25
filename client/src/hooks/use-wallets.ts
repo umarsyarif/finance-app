@@ -31,13 +31,14 @@ export function useWallets(refreshKey = 0): UseWalletsReturn {
   const [error, setError] = useState<string | null>(null);
 
   const latestRequest = useRef(0);
+  const loaded = useRef(false); // a refresh is quiet: loading is only for the first load
 
   const fetchWallets = async () => {
     // Only the newest request may write state, so a slow older one can't bring back old balances
     const request = ++latestRequest.current;
     const stale = () => request !== latestRequest.current;
     try {
-      setLoading(true);
+      if (!loaded.current) setLoading(true);
       setError(null);
       const response = await axios.get('/api/wallets/user', {
         headers: {
@@ -50,6 +51,7 @@ export function useWallets(refreshKey = 0): UseWalletsReturn {
       });
       if (stale()) return;
       setWallets(response.data.data.wallets || []);
+      loaded.current = true;
     } catch (err: any) {
       if (stale()) return;
       console.error('Failed to fetch wallets:', err);

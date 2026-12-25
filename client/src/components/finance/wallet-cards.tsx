@@ -40,17 +40,25 @@ export function WalletCards({ selectedWalletId, onSelect, onOpen, walletIds, mon
   const scroller = useRef<HTMLDivElement>(null);
   const pressTimer = useRef<number>(undefined);
 
-  // Default selection: the main wallet (or the first one)
+  // What the row was last placed for. A refresh with the same wallets must not undo a swipe.
+  const placedFor = useRef('');
+  const placeKey = (selected: string) => [selected, ...wallets.map((w) => w.id)].join(',');
+
+  // Default selection: the main wallet (or the first one). The row moves to the selected card.
   useEffect(() => {
+    const placed = placedFor.current;
+    placedFor.current = '';
     if (wallets.length === 0) return;
     const current = wallets.find((w) => w.id === selectedWalletId) ?? (onSelect ? wallets.find((w) => w.isMain) ?? wallets[0] : undefined);
     if (!current) return;
     if (onSelect && current.id !== selectedWalletId) onSelect(current.id);
+    placedFor.current = placeKey(current.id);
+    if (placed === placedFor.current) return;
     const index = wallets.indexOf(current);
     const el = scroller.current?.children[index] as HTMLElement | undefined;
     if (el && scroller.current) scroller.current.scrollLeft = el.offsetLeft - scroller.current.offsetLeft - 24;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wallets]);
+  }, [wallets, selectedWalletId]);
 
   // This month's income and expense per wallet
   useEffect(() => {
@@ -85,7 +93,9 @@ export function WalletCards({ selectedWalletId, onSelect, onOpen, walletIds, mon
     if (!el || el.children.length === 0 || !onSelect) return;
     const step = (el.children[0] as HTMLElement).offsetWidth + 12;
     const wallet = wallets[Math.min(wallets.length - 1, Math.round(el.scrollLeft / step))];
-    if (wallet && wallet.id !== selectedWalletId) onSelect(wallet.id);
+    if (!wallet || wallet.id === selectedWalletId) return;
+    placedFor.current = placeKey(wallet.id); // the swipe itself puts the card in place
+    onSelect(wallet.id);
   };
 
   const makeMain = async (walletId: string) => {

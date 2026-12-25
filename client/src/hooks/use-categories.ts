@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import axios from '@/lib/axios';
 
 interface Category {
@@ -22,17 +22,26 @@ export function useCategories(refreshKey = 0): UseCategoriesReturn {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const latestRequest = useRef(0);
+  const loaded = useRef(false); // a refresh is quiet: loading is only for the first load
+
   const fetchCategories = async () => {
+    // Only the newest request may write state
+    const request = ++latestRequest.current;
+    const stale = () => request !== latestRequest.current;
     try {
-      setLoading(true);
+      if (!loaded.current) setLoading(true);
       setError(null);
       const response = await axios.get('/api/categories', { params: { limit: 500 } });
+      if (stale()) return;
       setCategories(response.data.data.categories || []);
+      loaded.current = true;
     } catch (err: any) {
+      if (stale()) return;
       console.error('Failed to fetch categories:', err);
       setError(err.response?.data?.message || 'Failed to fetch categories');
     } finally {
-      setLoading(false);
+      if (!stale()) setLoading(false);
     }
   };
 

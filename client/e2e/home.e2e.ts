@@ -207,8 +207,17 @@ test('H14 Home scrolls inside the shell: the tab bar stays, a pull while scrolle
 
   let refreshed = 0;
   page.on('request', (r) => { if (r.url().includes('/api/wallets/user')) refreshed++; });
+  // Watch from inside the page: the status can come and go between two checks from here
+  await page.evaluate(() => {
+    const w = window as unknown as { sawPull: boolean };
+    w.sawPull = false;
+    new MutationObserver(() => {
+      if (document.querySelector('[aria-label="Refreshing"], [aria-label="Pull to refresh"]')) w.sawPull = true;
+    }).observe(document.body, { childList: true, subtree: true, attributes: true });
+  });
   await pullDown(page);
   await page.waitForTimeout(300);
+  expect(await page.evaluate(() => (window as unknown as { sawPull: boolean }).sawPull)).toBe(false);
   expect(refreshed).toBe(0);
 
   await nav.getByRole('link', { name: 'Transactions' }).click();

@@ -10,8 +10,9 @@ const walletsState = { loading: false, error: null as string | null };
 const refetchWallets = vi.fn();
 vi.mock('@/hooks/use-wallets', () => ({ useWallets: () => ({ wallets, ...walletsState, refetch: refetchWallets }) }));
 vi.mock('@/hooks/use-transactions', () => ({
-  useTransactions: (o: unknown) => { txOpts(o); return { transactions: [], loading: false }; },
+  useTransactions: (o: unknown) => { txOpts(o); return { transactions: [], loading: false, ...txState }; },
 }));
+let txState: Record<string, unknown> = {};
 let statsState: Record<string, unknown> = {};
 vi.mock('@/hooks/use-stats', () => ({
   useStats: (o: unknown) => { statsOpts(o); return { monthlySummary: null, categoryBreakdown: [], incomeBreakdown: [], trendData: [], loading: false, error: null, ...statsState }; },
@@ -29,6 +30,8 @@ describe('Home', () => {
     walletsState.loading = false;
     walletsState.error = null;
     statsState = {};
+    txState = {};
+    shell.selectedCurrency = 'IDR';
     shell.selectedWalletId = undefined;
   });
 
@@ -65,6 +68,22 @@ describe('Home', () => {
     expect(screen.queryByText('Summary')).not.toBeInTheDocument();
     expect(screen.queryByText(/7,777/)).not.toBeInTheDocument();
     expect(container.querySelectorAll('.animate-pulse').length).toBeGreaterThan(0);
+  });
+
+  it('a refresh keeps an empty Latest; another currency gets the skeleton', () => {
+    wallets = mixed;
+    const { rerender } = renderHome();
+    const empty = 'No transactions yet. Tap + to add one.';
+    expect(screen.getByText(empty)).toBeInTheDocument();
+    txState = { loading: true };
+    rerender(<MemoryRouter><Dashboard /></MemoryRouter>);
+    expect(screen.getByText(empty)).toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Loading' })).not.toBeInTheDocument();
+
+    shell.selectedCurrency = 'KRW';
+    rerender(<MemoryRouter><Dashboard /></MemoryRouter>);
+    expect(screen.queryByText(empty)).not.toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
   });
 
   it('shows the stats error when the query failed with no data', () => {

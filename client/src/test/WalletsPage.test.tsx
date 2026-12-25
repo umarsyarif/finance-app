@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import axios from '@/lib/axios';
 import { AppLayout } from '@/components/app-layout';
 import { WalletCards } from '@/components/finance/wallet-cards';
+import { useCategories } from '@/hooks/use-categories';
 import { useWallets } from '@/hooks/use-wallets';
 import { Wallets } from '@/pages/Wallets';
 
@@ -13,14 +14,17 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.f
 
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as never;
 
-let wallets: object[];
+let wallets: { id: string; name: string; currency: string; isMain: boolean; balance: number; color: string; displayOrder: number }[];
 let categories: object[];
 let down = false;
+let hold = false; // requests stay unanswered
+const loadingStatus = () => screen.queryByRole('status', { name: 'Loading' });
 const requests = (path: string) => vi.mocked(axios.get).mock.calls.filter(([url]) => url === path).length;
 
 beforeEach(() => {
   vi.clearAllMocks();
   down = false;
+  hold = false;
   wallets = [
     { id: 'w1', name: 'Cash', currency: 'KRW', isMain: true, balance: 1000, color: '#000', displayOrder: 0 },
     { id: 'w2', name: 'Toss', currency: 'KRW', isMain: false, balance: 2000, color: '#000', displayOrder: 1 },
@@ -28,6 +32,7 @@ beforeEach(() => {
   categories = [{ id: 'c1', name: 'Food', type: 'EXPENSE', color: '#000' }];
   vi.mocked(axios.get).mockImplementation(async (url) => {
     if (down) throw new Error('down');
+    if (hold) return new Promise(() => {});
     return { data: { data: url === '/api/categories' ? { categories } : url === '/api/wallets/user' ? { wallets } : { transactions: [] } } };
   });
 });
@@ -74,6 +79,58 @@ describe('Wallets page', () => {
   });
 });
 
+describe('refreshing an empty list', () => {
+  it('saving a wallet keeps the wallets on screen when there are no categories', async () => {
+    categories = [];
+    vi.mocked(axios.delete).mockImplementation(async () => { hold = true; return {}; });
+    renderPage();
+    await confirmDelete('Toss');
+    expect(requests('/api/categories')).toBe(2);
+    expect(loadingStatus()).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Cash', { selector: 'article' })).toBeInTheDocument();
+  });
+
+  it('WalletCards without wallets stays; Try again after a failed first load shows the skeleton', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    wallets = [];
+    const cards = (refreshKey: number) => <MemoryRouter><WalletCards refreshKey={refreshKey} /></MemoryRouter>;
+    const { rerender, unmount } = render(cards(0));
+    expect(await screen.findByText(/No wallets found/)).toBeInTheDocument();
+    hold = true;
+    rerender(cards(1));
+    expect(requests('/api/wallets/user')).toBe(2);
+    expect(screen.getByText(/No wallets found/)).toBeInTheDocument();
+    expect(loadingStatus()).not.toBeInTheDocument();
+    unmount();
+
+    hold = false;
+    down = true;
+    render(cards(0));
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    down = false;
+    hold = true;
+    fireEvent.click(retry);
+    expect(loadingStatus()).toBeInTheDocument();
+    vi.mocked(console.error).mockRestore();
+  });
+});
+
+describe('useCategories', () => {
+  it('a slow older refresh does not bring back old categories', async () => {
+    const { result, rerender } = renderHook(({ k }) => useCategories(k), { initialProps: { k: 0 } });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    const old = { data: { data: { categories } } };
+    let release: () => void = () => {};
+    vi.mocked(axios.get).mockReturnValueOnce(new Promise((r) => { release = () => r(old as never); }));
+    rerender({ k: 1 });
+    categories = [];
+    rerender({ k: 2 });
+    await waitFor(() => expect(result.current.categories).toEqual([]));
+    await act(async () => release());
+    expect(result.current.categories).toEqual([]);
+  });
+});
+
 describe('useWallets', () => {
   it('a slow older refresh does not bring back old balances', async () => {
     const { result, rerender } = renderHook(({ k }) => useWallets(k), { initialProps: { k: 0 } });
@@ -106,5 +163,48 @@ describe('WalletCards', () => {
     expect(screen.getByLabelText('Cash', { selector: 'article' })).toBeInTheDocument();
     expect(screen.queryByText('Failed to fetch wallets')).not.toBeInTheDocument();
     vi.mocked(console.error).mockRestore();
+  });
+
+  it('a refresh leaves the carousel where it was swiped to; another selection or wallet moves it', async () => {
+    // jsdom has no layout: cards sit 300px apart
+    const offsetLeft = vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.tagName === 'ARTICLE' ? 24 + 300 * [...this.parentElement!.children].indexOf(this) : 0;
+    });
+    const cards = (refreshKey: number, selectedWalletId: string) =>
+      <MemoryRouter><WalletCards refreshKey={refreshKey} selectedWalletId={selectedWalletId} onOpen={() => {}} /></MemoryRouter>;
+    const { rerender } = render(cards(0, 'w1'));
+    const row = (await screen.findByLabelText('Cash')).parentElement!;
+    row.scrollLeft = 300; // browse to Toss
+
+    wallets = wallets.map((w) => ({ ...w, balance: 9 }));
+    rerender(cards(1, 'w1'));
+    await waitFor(() => expect(screen.getAllByText('₩9')).toHaveLength(2));
+    expect(row.scrollLeft).toBe(300);
+
+    rerender(cards(1, 'w2'));
+    row.scrollLeft = 0;
+    rerender(cards(1, 'w1'));
+    rerender(cards(1, 'w2'));
+    expect(row.scrollLeft).toBe(300);
+
+    wallets = [{ ...wallets[0], id: 'w0', name: 'New' }, ...wallets];
+    rerender(cards(2, 'w2'));
+    await screen.findByLabelText('New');
+    expect(row.scrollLeft).toBe(600);
+    offsetLeft.mockRestore();
+  });
+
+  it('swiping to a wallet selects it without moving the row under the finger', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(288);
+    const onSelect = vi.fn();
+    const cards = (selectedWalletId: string) => <MemoryRouter><WalletCards selectedWalletId={selectedWalletId} onSelect={onSelect} /></MemoryRouter>;
+    const { rerender } = render(cards('w1'));
+    const row = (await screen.findByLabelText('Cash')).parentElement!;
+    row.scrollLeft = 170; // past the middle, still moving
+    fireEvent.scroll(row);
+    expect(onSelect).toHaveBeenCalledWith('w2');
+    rerender(cards('w2'));
+    expect(row.scrollLeft).toBe(170);
+    vi.restoreAllMocks();
   });
 });

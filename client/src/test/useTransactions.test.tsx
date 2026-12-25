@@ -167,6 +167,33 @@ describe('useTransactions', () => {
       expect(lastUrl()).toMatch(/limit=20&.*page=1$/);
     });
 
+    it('Load more after a failed refresh reloads from the top, so shifted rows are not skipped or repeated', async () => {
+      const { result, rerender } = render();
+      await waitFor(() => expect(result.current.transactions).toHaveLength(10));
+      server = server.filter((id) => id !== 't3');
+      failNext();
+      rerender({ k: 1, month: 10 });
+      await waitFor(() => expect(result.current.error).toBe('Failed to fetch transactions'));
+      act(() => result.current.loadMore());
+      await waitFor(() => expect(ids(result)).toEqual(names(1, 21).filter((id) => id !== 't3')));
+      act(() => result.current.loadMore()); // back to appending
+      await waitFor(() => expect(ids(result)).toEqual(names(1, 25).filter((id) => id !== 't3')));
+      expect(lastUrl()).toMatch(/limit=10&.*page=3$/);
+    });
+
+    it('is loading from the first render of another query', async () => {
+      const seen: boolean[] = [];
+      const { result, rerender } = renderHook(({ month }) => {
+        const value = useTransactions({ limit: 10, month, year: 2026 });
+        if (month === 9) seen.push(value.loading);
+        return value;
+      }, { initialProps: { month: 10 } });
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      rerender({ month: 9 });
+      expect(seen[0]).toBe(true);
+      await waitFor(() => expect(result.current.loading).toBe(false));
+    });
+
     it('a failed load of another month does not keep the old rows', async () => {
       const { result, rerender } = await renderTwoPages();
       failNext();

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { isAxiosError } from 'axios';
 import axios from '@/lib/axios';
 
@@ -23,15 +23,21 @@ export function useBills(refreshKey = 0) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const latestRequest = useRef(0);
+
   const refetch = useCallback(async () => {
-    setError(null);
+    // Only the newest request may write state
+    const request = ++latestRequest.current;
+    const stale = () => request !== latestRequest.current;
     try {
       const res = await axios.get('/api/bills');
+      if (stale()) return;
       setBills(res.data.data.bills);
+      setError(null);
     } catch (err) {
-      setError((isAxiosError(err) && err.response?.data?.message) || "Couldn't load bills");
+      if (!stale()) setError((isAxiosError(err) && err.response?.data?.message) || "Couldn't load bills");
     } finally {
-      setLoading(false);
+      if (!stale()) setLoading(false);
     }
   }, []);
 
