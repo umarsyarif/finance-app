@@ -183,3 +183,5 @@ regression suite `app.e2e.ts`.
 | SH17 | Open and close a sheet over a scrolled page | The page does not move and no page transition runs |
 | SH18 | Back while the Wallet list or the calendar is open in a sheet | Both close, and the page reacts to taps |
 | SH19 | A slow save completes while the Wallet list or the calendar is open | The list or calendar does not stay on screen while the sheet leaves; the page reacts to taps |
+| SH20 | With the Wallet list open, hold a finger 250ms on Save, a type chip, Amount and the list's own button, with and without reduced motion | Only the list closes: nothing is saved, switched or focused; choosing from the list works by touch and keyboard, and the next tap on Save saves once |
+| SH21 | A bill: tap Save and look at Delete while it runs; then delete it slowly | Delete is unavailable during a save; "Delete bill?" stays, with both buttons unavailable, until the delete is done |

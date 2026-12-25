@@ -90,7 +90,7 @@ export function BillForm({ bill, onSaved, onDelete }: { bill?: Bill | null; onSa
       {error && <p role="alert" className="text-sm text-expense">{error}</p>}
       <Button type="submit" disabled={busy} className="h-[52px] w-full rounded-full text-[15px]">{busy ? 'Saving…' : 'Save'}</Button>
       {bill && onDelete && (
-        <Button type="button" variant="ghost" onClick={onDelete} className="h-[52px] w-full rounded-full text-[15px] text-expense">Delete</Button>
+        <Button type="button" variant="ghost" disabled={busy} onClick={onDelete} className="h-[52px] w-full rounded-full text-[15px] text-expense">Delete</Button>
       )}
     </form>
   );

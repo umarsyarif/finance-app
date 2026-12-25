@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { XIcon } from 'lucide-react';
 import { openSheetEntry } from '@/lib/sheet-history';
@@ -55,6 +55,26 @@ export function BottomSheet({ open, onOpenChange, title, description = title, ch
     if (open) motion.current?.open();
     else motion.current?.close(true);
   }, [open, panel]);
+
+  // A Select closes its list as the finger lands. By the time it lifts, the click would press what is under it,
+  // and the mousedown just before that would focus a field.
+  useEffect(() => {
+    if (!panel) return;
+    const listeners = new AbortController();
+    const options = { capture: true, signal: listeners.signal };
+    let closedList = false;
+    window.addEventListener('pointerdown', (e) => {
+      closedList = !!panel.querySelector('[role="combobox"][aria-expanded="true"]') && !(e.target as Element).closest('[role="listbox"]');
+    }, options);
+    const drop = (e: MouseEvent) => {
+      if (!closedList || e.detail === 0) return; // 0: from the keyboard
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener('mousedown', drop, options);
+    window.addEventListener('click', drop, options);
+    return () => listeners.abort();
+  }, [panel]);
 
   // Radix gives a tap outside a non-modal popover to the sheet as well. It should close only the calendar.
   // Any popover trigger in a sheet that stays expanded would block taps outside.

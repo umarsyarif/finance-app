@@ -1,4 +1,4 @@
-// Scenarios SH1–SH17 (see SCENARIOS.md)
+// Scenarios SH1–SH21 (see SCENARIOS.md)
 import { type Locator, type Page } from '@playwright/test';
 import { test, expect, api, signUp, seedWallet, seedCategory, seedTx, thisMonth, openAddSheet, fillTransaction, saveButton, touchDrag } from './helpers';
 
@@ -364,3 +364,93 @@ for (const [name, trigger, layer] of layers) {
     await pageReacts(page);
   });
 }
+
+// Playwright's own tap lasts no time at all; a finger rests a moment, and by then the list has gone
+const press = (page: Page, at: { x: number; y: number }) => touchDrag(page, at, at, { ms: 0, hold: 250 });
+const middle = async (target: Locator) => {
+  const { x, y, width, height } = await box(target);
+  return { x: x + width / 2, y: y + height / 2 };
+};
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test.describe(`SH20 motion: ${reducedMotion}`, () => {
+    test.use({ contextOptions: { reducedMotion } });
+    test('a tap that closes the Wallet list presses nothing under it', async ({ page }) => {
+      const sheet = await openOnHome(page, 'sh20');
+      await seedWallet(page, 'KRW', 1000, 'Savings', false);
+      await page.reload();
+      await openAddSheet(page);
+      await settledOpen(sheet);
+      const posts: string[] = [];
+      page.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/api/transactions')) posts.push(r.url()); });
+      await fillTransaction(sheet, { amount: '500', description: 'Coffee', category: 'Food' });
+      const wallet = sheet.getByRole('combobox', { name: 'Wallet' });
+      const list = page.getByRole('listbox');
+      // Save, a type chip, a text field, and the list's own button
+      const targets = await Promise.all([saveButton(sheet), sheet.getByRole('button', { name: 'Income', exact: true }), sheet.getByLabel('Amount'), wallet].map(middle));
+      for (const at of targets) {
+        await wallet.tap();
+        await expect(list).toBeVisible();
+        await press(page, at);
+        await expect(list).toHaveCount(0);
+        await page.waitForTimeout(300); // long enough for what must not happen
+        await expect(list).toHaveCount(0);
+        await expect(sheet).toBeVisible();
+        await expect(sheet.getByRole('button', { name: 'Expense', exact: true })).toHaveAttribute('aria-pressed', 'true');
+        await expect(sheet.getByLabel('Amount')).not.toBeFocused();
+        expect(posts).toEqual([]);
+      }
+      // Choosing still works, with a finger and with the keyboard
+      await wallet.tap();
+      const savings = page.getByRole('option', { name: 'Savings' });
+      await expect(savings).toBeInViewport(); // the list first renders above the screen
+      await press(page, await middle(savings));
+      await expect(wallet).toHaveText('Savings');
+      await wallet.press('Enter');
+      await expect(savings).toBeFocused();
+      await page.keyboard.press('ArrowUp');
+      await expect(page.getByRole('option', { name: 'Cash' })).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(wallet).toHaveText('Cash');
+      await expect(list).toHaveCount(0);
+
+      await press(page, targets[0]);
+      await expect(sheet).toHaveCount(0);
+      await expect(page.locator('#root').getByText('Coffee')).toBeVisible();
+      expect(posts).toHaveLength(1);
+    });
+  });
+}
+
+test('SH21 a bill cannot be deleted while it saves, nor saved while it is deleted', async ({ page }) => {
+  await signUp(page, 'sh21');
+  await api(page, 'post', '/api/bills', { name: 'Rent', amount: 500, currency: 'KRW', dayOfMonth: 5, remindDaysBefore: 1 });
+  await page.goto('/bills');
+  let answer!: () => void;
+  const hold = () => { const held = new Promise<void>((r) => { answer = r; }); return held; };
+  let held = hold();
+  await page.route('**/api/bills/*', async (route) => { await held; await route.fallback(); });
+  await page.getByRole('button', { name: 'Rent' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Edit bill' });
+  const question = page.getByRole('alertdialog');
+  await settledOpen(sheet);
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet.getByRole('button', { name: 'Delete' })).toBeDisabled();
+  answer();
+  await expect(sheet).toHaveCount(0);
+  await expect(question).toHaveCount(0);
+
+  held = hold();
+  await page.getByRole('button', { name: 'Rent' }).click();
+  await settledOpen(sheet);
+  await sheet.getByRole('button', { name: 'Delete' }).click();
+  await question.getByRole('button', { name: 'Delete' }).click();
+  await expect(question.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  await expect(question).toBeVisible();
+  answer();
+  await expect(question).toHaveCount(0);
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByText('No bills yet')).toBeVisible();
+});

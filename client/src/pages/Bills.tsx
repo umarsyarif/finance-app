@@ -23,11 +23,13 @@ export default function Bills() {
   const { dataVersion, notifyDataChanged } = useAppShell();
   const { bills, loading, error } = useBills(dataVersion);
   const [editing, setEditing] = useState<Bill | 'new' | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  const [deleting, setDeleting] = useState(false); // "Delete bill?" is open
+  const [removing, setRemoving] = useState(false);
 
   const saved = () => { setEditing(null); notifyDataChanged(); };
   const remove = async () => {
     if (editing === null || editing === 'new') return;
+    setRemoving(true);
     try {
       await axios.delete(`/api/bills/${editing.id}`);
       setDeleting(false);
@@ -35,6 +37,8 @@ export default function Bills() {
     } catch {
       setDeleting(false);
       toast.error("Couldn't delete this bill");
+    } finally {
+      setRemoving(false);
     }
   };
 
@@ -73,7 +77,7 @@ export default function Bills() {
           <BillForm key={editing === 'new' ? 'new' : editing.id} bill={editing === 'new' ? null : editing} onSaved={saved} onDelete={() => setDeleting(true)} />
         )}
       </BottomSheet>
-      <ConfirmationModal isOpen={deleting} onClose={() => setDeleting(false)} onConfirm={remove} title="Delete bill?" description="This bill and its reminders will be removed." confirmText="Delete" />
+      <ConfirmationModal isOpen={deleting} isLoading={removing} onClose={() => !removing && setDeleting(false)} onConfirm={remove} title="Delete bill?" description="This bill and its reminders will be removed." confirmText="Delete" />
     </>
   );
 }
