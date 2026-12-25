@@ -14,7 +14,7 @@ globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {
 
 const draft: TransactionDraft = { type: 'EXPENSE', amount: 500, description: 'Rent', date: '2026-03-04T05:06:00.000Z', walletId: 'w2', categoryId: 'c1' };
 const coffee: Transaction = {
-  id: 't1', title: '', amount: 4500, description: 'Coffee', date: '2026-03-04T05:06:00.000Z', type: 'EXPENSE', walletId: 'w1', categoryId: 'c1',
+  id: 't1', amount: 4500, description: 'Coffee', date: '2026-03-04T05:06:00.000Z', type: 'EXPENSE', walletId: 'w1', categoryId: 'c1',
 };
 const toSavings: Transaction = {
   ...coffee, transferId: 'x1', wallet: { id: 'w1', name: 'Cash', currency: 'KRW' },
@@ -100,6 +100,14 @@ describe('closes without asking', () => {
     expect(sheet()).toBeNull();
   });
 
+  it('Add note opened and nothing typed', async () => {
+    render(<Add />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add note' }));
+    close();
+    expect(question()).toBeNull();
+    expect(sheet()).toBeNull();
+  });
+
   it('what is already chosen, chosen again', async () => {
     render(<Edit transaction={coffee} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Food' }));
@@ -120,7 +128,7 @@ describe('closes without asking', () => {
 
 describe('changing asks', () => {
   const changes: Record<string, () => unknown> = {
-    title: () => type('Description', 'Lunch'),
+    title: () => type('Title', 'Lunch'),
     amount: () => type('Amount', '100'),
     type: () => fireEvent.click(button('Income')),
     category: () => fireEvent.click(button('Food')),
@@ -128,6 +136,7 @@ describe('changing asks', () => {
     wallet: () => pick('Wallet', 'Savings'),
     date: pickDay,
     'scanned photo': scan,
+    note: () => { fireEvent.click(button('Add note')); type('Note', 'For March'); },
   };
   const transferChanges: Record<string, () => unknown> = {
     note: () => type('Note', 'For March'),
@@ -175,13 +184,13 @@ describe('changing asks', () => {
 it('after Discard, a new sheet starts empty and clean', async () => {
   render(<Add />);
   await screen.findByLabelText('Amount');
-  type('Description', 'Lunch');
+  type('Title', 'Lunch');
   close();
   fireEvent.click(button('Discard'));
   expect(sheet()).toBeNull();
   await waitFor(() => expect(question()).toBeNull());
   fireEvent.click(button('open'));
-  expect(await screen.findByLabelText('Description')).toHaveValue('');
+  expect(await screen.findByLabelText('Title')).toHaveValue('');
   close();
   expect(question()).toBeNull();
   expect(sheet()).toBeNull();
@@ -190,7 +199,7 @@ it('after Discard, a new sheet starts empty and clean', async () => {
 it('a failed save keeps the sheet open with the typed values, and closing still asks; a saved one closes without asking', async () => {
   render(<Add />);
   await screen.findByLabelText('Amount');
-  type('Description', 'Lunch');
+  type('Title', 'Lunch');
   type('Amount', '100');
   fireEvent.click(button('Food'));
   const log = vi.spyOn(console, 'error').mockImplementation(() => {}); // the hook logs a failed save
@@ -198,7 +207,7 @@ it('a failed save keeps the sheet open with the typed values, and closing still 
   fireEvent.click(button('Save expense'));
   expect(await screen.findByRole('alert')).toHaveTextContent('Failed to submit transaction');
   log.mockRestore();
-  expect(screen.getByLabelText('Description')).toHaveValue('Lunch');
+  expect(screen.getByLabelText('Title')).toHaveValue('Lunch');
   expect(screen.getByLabelText('Amount')).toHaveValue(100);
   close();
   expect(question()).toBeVisible();

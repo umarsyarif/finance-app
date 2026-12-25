@@ -15,7 +15,7 @@ test('D1 add income raises balance and income, shows in Latest', async ({ page }
   await page.goto('/');
 
   const sheet = await openAddSheet(page);
-  await fillTransaction(sheet, { type: 'Income', description: 'Paycheck', amount: '50000', category: 'Salary' });
+  await fillTransaction(sheet, { type: 'Income', title: 'Paycheck', amount: '50000', category: 'Salary' });
   await saveButton(sheet).click();
 
   await expect(page.getByText('₩150,000').first()).toBeVisible();
@@ -31,7 +31,7 @@ test('D2 add expense lowers balance and raises expense, shows in Latest', async 
   await page.goto('/');
 
   const sheet = await openAddSheet(page);
-  await fillTransaction(sheet, { description: 'Bibimbap', amount: '12000', category: 'Food' });
+  await fillTransaction(sheet, { title: 'Bibimbap', amount: '12000', category: 'Food' });
   await saveButton(sheet).click();
 
   await expect(page.getByText('₩88,000').first()).toBeVisible();
@@ -40,14 +40,14 @@ test('D2 add expense lowers balance and raises expense, shows in Latest', async 
   expect(await walletBalance(page, wallet)).toBe(88000);
 });
 
-test('D3 sheet validates description and amount', async ({ page }) => {
+test('D3 sheet validates title and amount', async ({ page }) => {
   await signUp(page, 'd3');
   const wallet = await seedWallet(page);
   await seedCategory(page, 'EXPENSE', 'Food');
   await page.goto('/');
 
   const sheet = await openAddSheet(page);
-  const description = sheet.getByPlaceholder('What was it for?');
+  const title = sheet.getByPlaceholder('What was it for?');
   const amount = sheet.getByLabel('Amount');
   const isValid = (l: typeof amount) => l.evaluate((el: HTMLInputElement) => el.checkValidity());
 
@@ -59,9 +59,9 @@ test('D3 sheet validates description and amount', async ({ page }) => {
   expect(await isValid(amount)).toBe(false); // min="0"
 
   await fillTransaction(sheet, { amount: '10' });
-  expect(await isValid(description)).toBe(false); // empty description still blocks
+  expect(await isValid(title)).toBe(false); // empty title still blocks
 
-  await fillTransaction(sheet, { description: 'Zero', amount: '0', category: 'Food' });
+  await fillTransaction(sheet, { title: 'Zero', amount: '0', category: 'Food' });
   await saveButton(sheet).click();
   await expect(sheet.getByText('Valid amount is required')).toBeVisible();
 
@@ -75,7 +75,7 @@ test('D4 amount above the server cap shows the server message', async ({ page })
   await page.goto('/');
 
   const sheet = await openAddSheet(page);
-  await fillTransaction(sheet, { description: 'Yacht', amount: '10000000000000', category: 'Food' });
+  await fillTransaction(sheet, { title: 'Yacht', amount: '10000000000000', category: 'Food' });
   await saveButton(sheet).click();
 
   await expect(sheet.getByText('Amount is too large')).toBeVisible();
@@ -88,7 +88,7 @@ test('D5 a category created inline is selected and used', async ({ page }) => {
   await page.goto('/');
 
   const sheet = await openAddSheet(page);
-  await fillTransaction(sheet, { description: 'Chips', amount: '3000' });
+  await fillTransaction(sheet, { title: 'Chips', amount: '3000' });
   await sheet.getByRole('button', { name: 'New' }).click();
   await sheet.getByLabel('New category name').fill('Snacks');
   await sheet.getByRole('button', { name: 'Add', exact: true }).click();
@@ -129,7 +129,7 @@ test('D7 adding from the 2nd wallet on Transactions saves there and stays on it'
   await expect(selectedWallet(page)).toHaveText('Beta');
 
   const sheet = await openAddSheet(page);
-  await fillTransaction(sheet, { description: 'beta-spend', amount: '500', category: 'Food' });
+  await fillTransaction(sheet, { title: 'beta-spend', amount: '500', category: 'Food' });
   await saveButton(sheet).click();
 
   await expect.poll(() => txCount(page, beta)).toBe(1);

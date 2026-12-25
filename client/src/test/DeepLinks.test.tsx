@@ -60,7 +60,7 @@ describe('deep links', () => {
     expect(await screen.findByText('Add transaction')).toBeInTheDocument();
     expect(axios.get).toHaveBeenCalledWith('/api/bills');
     await waitFor(() => expect(screen.getByLabelText('Amount')).toHaveValue(500000));
-    expect(screen.getByLabelText('Description')).toHaveValue('Rent');
+    expect(screen.getByLabelText('Title')).toHaveValue('Rent');
     expect(screen.getByRole('button', { name: 'Expense' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Bills' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('combobox', { name: 'Wallet' })).toHaveTextContent('Cash');

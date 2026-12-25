@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Camera, Loader2, Plus } from 'lucide-react';
 import { isAxiosError, isCancel } from 'axios';
 import { Button } from '../ui/button';
@@ -37,7 +38,7 @@ function ChoiceChip({ selected, className, ...props }: React.ComponentProps<'but
       type="button"
       aria-pressed={selected}
       className={cn(
-        'h-11 shrink-0 rounded-full px-4 text-[15px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        'h-11 shrink-0 rounded-full px-4 text-[15px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50',
         selected ? 'bg-lime-soft text-foreground font-semibold' : 'bg-card text-muted-foreground border border-border hover:text-foreground',
         className
       )}
@@ -65,6 +66,9 @@ export function TransactionForm({
   const scanId = useRef(0);
   const scanAbort = useRef<AbortController | null>(null);
   useEffect(() => () => scanAbort.current?.abort(), []);
+  const [noteOpen, setNoteOpen] = useState(Boolean(transaction?.note));
+  const noteInput = useRef<HTMLTextAreaElement>(null);
+  const [transferSaving, setTransferSaving] = useState(false);
 
   const {
     formData,
@@ -90,6 +94,15 @@ export function TransactionForm({
     if (initialDraft) applyDraft(initialDraft);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Leaving the type would take the saving form, and its error, away
+  const saving = isSubmitting || transferSaving;
+
+  // Focus inside the tap: iOS opens the keyboard for nothing later
+  const openNote = () => {
+    flushSync(() => setNoteOpen(true));
+    noteInput.current?.focus();
+  };
 
   const wallet = wallets.find((w) => w.id === formData.walletId);
 
@@ -166,10 +179,10 @@ export function TransactionForm({
     <div className="space-y-6">
       <div className="flex items-center gap-2">
         <div role="group" aria-label="Type" className="flex gap-2">
-          <ChoiceChip className="px-3" selected={type === 'EXPENSE'} onClick={() => switchType('EXPENSE')}>Expense</ChoiceChip>
-          <ChoiceChip className="px-3" selected={type === 'INCOME'} onClick={() => switchType('INCOME')}>Income</ChoiceChip>
+          <ChoiceChip className="px-3" selected={type === 'EXPENSE'} disabled={saving} onClick={() => switchType('EXPENSE')}>Expense</ChoiceChip>
+          <ChoiceChip className="px-3" selected={type === 'INCOME'} disabled={saving} onClick={() => switchType('INCOME')}>Income</ChoiceChip>
           {!transaction && (
-            <ChoiceChip className="px-3" selected={type === 'TRANSFER'} onClick={() => switchType('TRANSFER')}>Transfer</ChoiceChip>
+            <ChoiceChip className="px-3" selected={type === 'TRANSFER'} disabled={saving} onClick={() => switchType('TRANSFER')}>Transfer</ChoiceChip>
           )}
         </div>
         {!transaction && type !== 'TRANSFER' && (
@@ -185,7 +198,7 @@ export function TransactionForm({
               onChange={(e) => scanPhoto(e.target.files?.[0])}
             />
             {/* Icon-only so Expense / Income / Transfer / Scan fit on one line at phone width */}
-            <ChoiceChip aria-label="Scan" className="ml-auto flex size-11 items-center justify-center px-0" disabled={scanning} onClick={() => fileInput.current?.click()}>
+            <ChoiceChip aria-label="Scan" className="ml-auto flex size-11 items-center justify-center px-0" disabled={scanning || saving} onClick={() => fileInput.current?.click()}>
               {scanning ? <Loader2 className="size-5 animate-spin" /> : <Camera className="size-5" />}
             </ChoiceChip>
           </>
@@ -193,7 +206,7 @@ export function TransactionForm({
       </div>
 
       {type === 'TRANSFER' ? (
-        <TransferForm defaultWalletId={defaultWalletId} onSuccess={onSuccess} onDirty={onDirty} onSaving={onSaving} />
+        <TransferForm defaultWalletId={defaultWalletId} onSuccess={onSuccess} onDirty={onDirty} onSaving={(s) => { setTransferSaving(s); onSaving?.(s); }} />
       ) : (
       <form onSubmit={submitForm} className="space-y-6">
       <div role="status" aria-live="polite">
@@ -222,14 +235,15 @@ export function TransactionForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="description">Description</Label>
+        <Label htmlFor="title">Title</Label>
         <input
-          id="description"
+          id="title"
           type="text"
           value={formData.description}
           onChange={(e) => changeField('description', e.target.value)}
           className="h-[52px] w-full rounded-[20px] border border-border bg-card px-[18px] text-[15px] outline-none placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           placeholder="What was it for?"
+          maxLength={Math.max(100, formData.description.length)} // a longer existing title stays whole
           required
         />
       </div>
@@ -297,6 +311,25 @@ export function TransactionForm({
           />
         </div>
       </div>
+
+      {noteOpen ? (
+        <div className="space-y-2">
+          <Label htmlFor="note">Note</Label>
+          <textarea
+            id="note"
+            ref={noteInput}
+            rows={3}
+            maxLength={1000}
+            value={formData.note}
+            onChange={(e) => changeField('note', e.target.value)}
+            className="block w-full resize-none rounded-[20px] border border-border bg-card px-[18px] py-3 text-[15px] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          />
+        </div>
+      ) : (
+        <button type="button" onClick={openNote} className="flex h-11 items-center gap-1.5 rounded-full text-[15px] font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          <Plus className="size-4" /> Add note
+        </button>
+      )}
 
       {submitError && <p role="alert" className="text-sm text-expense">{submitError}</p>}
 

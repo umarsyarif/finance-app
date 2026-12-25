@@ -17,8 +17,8 @@ interface UseTransactionFormProps {
 }
 
 interface TransactionFormData {
-  title: string;
-  description: string;
+  description: string; // the title: the API's name for it
+  note: string;
   amount: string;
   date: string;
   walletId: string;
@@ -37,8 +37,8 @@ export interface TransactionDraft {
 
 export function useTransactionForm({ type, transaction, onSuccess, defaultWalletId }: UseTransactionFormProps) {
   const [formData, setFormData] = useState<TransactionFormData>({
-    title: '',
     description: '',
+    note: '',
     amount: '',
     date: new Date().toISOString(), // Set current date/time as default
     walletId: '',
@@ -70,8 +70,8 @@ export function useTransactionForm({ type, transaction, onSuccess, defaultWallet
       }
       
       setFormData({
-        title: transaction.title || '',
         description: transaction.description || '',
+        note: transaction.note ?? '',
         amount: transaction.amount.toString() || '',
         walletId: transaction.walletId || '',
         categoryId: transaction.categoryId || '',
@@ -111,7 +111,7 @@ export function useTransactionForm({ type, transaction, onSuccess, defaultWallet
 
   const validateForm = (): boolean => {
     if (!formData.description.trim()) {
-      setSubmitError('Description is required');
+      setSubmitError('Title is required');
       return false;
     }
     if (!formData.amount || parseFloat(formData.amount) <= 0) {
@@ -146,8 +146,9 @@ export function useTransactionForm({ type, transaction, onSuccess, defaultWallet
 
     try {
       const transactionData = {
-        title: formData.title,
         description: formData.description,
+        // A row cached before notes existed has no `note`: sending '' would erase the server's
+        ...(transaction && transaction.note === undefined && !formData.note ? {} : { note: formData.note }),
         amount: parseFloat(formData.amount),
         date: formData.date, // Already in ISO format from datetime picker
         walletId: formData.walletId,

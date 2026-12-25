@@ -5,12 +5,13 @@ import { useOffline } from '@/hooks/use-offline';
 import { getStartOfMonth, getEndOfMonth } from '@/lib/date-utils';
 import { toast } from 'sonner';
 
-interface ApiTransaction {
+export interface ApiTransaction {
   id: string;
   walletId: string;
   categoryId: string;
   amount: number;
   description: string;
+  note?: string | null;
   date: string;
   createdAt: string;
   wallet: {
@@ -34,6 +35,23 @@ interface ApiTransaction {
 }
 
 const MAX_LIMIT = 1000; // the server's largest page
+
+export function toTransaction(api: ApiTransaction): Transaction {
+  return {
+    id: api.id,
+    description: api.description,
+    note: api.note,
+    date: api.date,
+    amount: api.amount,
+    type: api.category.type,
+    walletId: api.walletId,
+    categoryId: api.categoryId,
+    wallet: { id: api.wallet.id, name: api.wallet.name, currency: api.wallet.currency },
+    category: { id: api.category.id, name: api.category.name, icon: api.category.icon },
+    transferId: api.transferId,
+    transfer: api.transfer,
+  };
+}
 
 interface UseTransactionsOptions {
   limit?: number;
@@ -123,29 +141,7 @@ export function useTransactions(options: UseTransactionsOptions = {}): UseTransa
       if (stale()) return;
       const { data } = response.data;
 
-      // Transform API data to match our Transaction interface
-      const transformedTransactions: Transaction[] = data.transactions.map((apiTransaction: ApiTransaction) => ({
-        id: apiTransaction.id,
-        title: apiTransaction.description,
-        description: apiTransaction.description,
-        date: apiTransaction.date,
-        amount: apiTransaction.amount,
-        type: apiTransaction.category.type as 'INCOME' | 'EXPENSE',
-        walletId: apiTransaction.walletId,
-        categoryId: apiTransaction.categoryId,
-        wallet: {
-          id: apiTransaction.wallet.id,
-          name: apiTransaction.wallet.name,
-          currency: apiTransaction.wallet.currency,
-        },
-        category: {
-          id: apiTransaction.category.id,
-          name: apiTransaction.category.name,
-          icon: apiTransaction.category.icon,
-        },
-        transferId: apiTransaction.transferId,
-        transfer: apiTransaction.transfer,
-      }));
+      const transformedTransactions: Transaction[] = data.transactions.map(toTransaction);
 
       setTransactions((prev) => (append ? [...prev, ...transformedTransactions] : transformedTransactions));
       shown.current = { query: cacheKey, pages, outdated: false };

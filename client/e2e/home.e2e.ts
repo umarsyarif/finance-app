@@ -151,7 +151,7 @@ test('H10 the yearly chart draws income and expense bars', async ({ page }) => {
 test('H11 adding from the + sheet updates the Summary without a reload', async ({ page }) => {
   await setup(page, 'h11');
   const sheet = await openAddSheet(page);
-  await fillTransaction(sheet, { description: 'taxi', amount: '30000', category: 'Transport' });
+  await fillTransaction(sheet, { title: 'taxi', amount: '30000', category: 'Transport' });
   await saveButton(sheet).click();
 
   await expect(summary(page)).toContainText('-₩100,000');

@@ -28,7 +28,7 @@ test('double-tapping Add Expense creates exactly one transaction', async ({ page
   await page.goto('/');
 
   const sheet = await openAddSheet(page);
-  await fillTransaction(sheet, { description: 'Coffee', amount: '4500', category: 'Food' });
+  await fillTransaction(sheet, { title: 'Coffee', amount: '4500', category: 'Food' });
   await saveButton(sheet).dblclick();
 
   await expect(row(page, 'Coffee')).toBeVisible();

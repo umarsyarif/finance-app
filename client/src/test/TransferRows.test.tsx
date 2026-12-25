@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { TransactionRow, typeCounts, counterpart, type Transaction } from '@/components/finance/transactions-list';
 
-const base = { title: '', date: '2026-10-05T03:00:00.000Z', categoryId: 'c', walletId: 'w1' };
+const base = { date: '2026-10-05T03:00:00.000Z', categoryId: 'c', walletId: 'w1' };
 const out: Transaction = {
   ...base, id: 'out', description: 'Transfer to Rupiah', amount: 100000, type: 'EXPENSE',
   wallet: { id: 'w1', name: 'Won', currency: 'KRW' }, category: { id: 'transfer-out', name: 'Transfer out' },

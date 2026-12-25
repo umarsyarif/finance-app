@@ -12,8 +12,8 @@ import { DayListSkeleton, Loading } from '@/components/skeletons';
 
 export interface Transaction {
   id: string;
-  title: string;
-  description: string;
+  description: string; // the title: the API's name for it
+  note?: string | null; // missing on rows cached before notes existed
   date: string;
   amount: number;
   type: 'INCOME' | 'EXPENSE';
@@ -45,6 +45,16 @@ export type TypeFilter = 'ALL' | 'INCOME' | 'EXPENSE';
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
+export const transactionTitle = (t: Transaction) => t.description || t.category?.name || '';
+
+export function TransactionTile({ transaction, className }: { transaction: Transaction; className?: string }) {
+  return (
+    <span aria-hidden className={cn('flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-muted text-base font-semibold', className)}>
+      {transaction.transferId ? <ArrowLeftRight className="size-5" /> : <CategoryIcon icon={transaction.category?.icon} name={transaction.category?.name} />}
+    </span>
+  );
+}
+
 // Row from DESIGN.md "Transaction Row": tile, description + meta, signed amount
 export function TransactionRow({ transaction, onClick, showDate = false }: {
   transaction: Transaction;
@@ -60,11 +70,9 @@ export function TransactionRow({ transaction, onClick, showDate = false }: {
       onClick={onClick}
       className="flex w-full items-center gap-3 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
     >
-      <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-muted text-base font-semibold">
-        {isTransfer ? <ArrowLeftRight className="size-5" /> : <CategoryIcon icon={transaction.category?.icon} name={transaction.category?.name} />}
-      </span>
+      <TransactionTile transaction={transaction} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-semibold">{transaction.description}</span>
+        <span className="block truncate text-[15px] font-semibold">{transactionTitle(transaction)}</span>
         <span className="block truncate text-xs text-muted-foreground">{isTransfer ? 'Transfer' : transaction.category?.name} · {when}</span>
       </span>
       <span className={cn('shrink-0 text-[15px] font-bold tabular-nums', isTransfer ? 'text-foreground' : income ? 'text-income' : 'text-expense')}>
@@ -120,7 +128,7 @@ export function TransactionsList({ walletId, month, year, currentDate, onMonthCh
   const searched = useMemo(() => {
     const q = query.trim().toLowerCase();
     return q
-      ? transactions.filter((t) => `${t.description} ${t.category?.name ?? ''}`.toLowerCase().includes(q))
+      ? transactions.filter((t) => `${t.description} ${t.note ?? ''} ${t.category?.name ?? ''}`.toLowerCase().includes(q))
       : transactions;
   }, [transactions, query]);
   const visible = type === 'ALL' ? searched : searched.filter((t) => t.type === type && !t.transferId);

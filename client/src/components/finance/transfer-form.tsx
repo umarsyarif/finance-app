@@ -86,7 +86,7 @@ export function TransferForm({ transaction, defaultWalletId, onSuccess, onDirty,
       note: note.trim() || undefined,
     };
     setSaving(true);
-    onSaving?.(true); // not in an effect: switching the type removes this form while its save goes on
+    onSaving?.(true);
     try {
       if (transaction?.transferId) await axios.patch(`/api/transfers/${transaction.transferId}`, body);
       else await axios.post('/api/transfers', body);

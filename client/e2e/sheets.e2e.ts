@@ -235,7 +235,7 @@ test('SH12 a second tap on Save while the sheet leaves does not save twice', asy
   const sheet = await openOnHome(page, 'sh12');
   const posts: string[] = [];
   page.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/api/transactions')) posts.push(r.url()); });
-  await fillTransaction(sheet, { amount: '500', description: 'Coffee', category: 'Food' });
+  await fillTransaction(sheet, { amount: '500', title: 'Coffee', category: 'Food' });
   const { x, y, width, height } = await box(saveButton(sheet));
   const saved = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/api/transactions'));
   await page.touchscreen.tap(x + width / 2, y + height / 2);
@@ -383,7 +383,7 @@ for (const [name, trigger, layer] of layers) {
     let answer!: () => void;
     const held = new Promise<void>((r) => { answer = r; });
     await page.route('**/api/transactions', async (route) => { if (route.request().method() === 'POST') await held; await route.fallback(); });
-    await fillTransaction(sheet, { amount: '500', description: 'Coffee', category: 'Food' });
+    await fillTransaction(sheet, { amount: '500', title: 'Coffee', category: 'Food' });
     await sheet.locator('button[type="submit"]').tap();
     await trigger(sheet).tap();
     await expect(layer(page)).toBeVisible();
@@ -426,7 +426,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       await settledOpen(sheet);
       const posts: string[] = [];
       page.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/api/transactions')) posts.push(r.url()); });
-      await fillTransaction(sheet, { amount: '500', description: 'Coffee', category: 'Food' });
+      await fillTransaction(sheet, { amount: '500', title: 'Coffee', category: 'Food' });
       const wallet = sheet.getByRole('combobox', { name: 'Wallet' });
       const list = page.getByRole('listbox');
       // Save, a type chip, a text field, and the list's own button
@@ -467,7 +467,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       const sheet = await openOnHome(page, 'sh20');
       const posts: string[] = [];
       page.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/api/transactions')) posts.push(r.url()); });
-      await fillTransaction(sheet, { amount: '500', description: 'Coffee', category: 'Food' });
+      await fillTransaction(sheet, { amount: '500', title: 'Coffee', category: 'Food' });
       const date = sheet.locator('button[aria-haspopup="dialog"]');
       const calendar = page.getByRole('grid');
       const targets = await Promise.all([saveButton(sheet), sheet.getByRole('button', { name: 'Close' }), date].map(middle));
@@ -729,7 +729,7 @@ for (const kind of ['transaction', 'transfer'] as const) {
       await expect(page.getByRole('listbox')).toHaveCount(0);
       await sheet.getByLabel('Amount').fill('500');
     } else {
-      await fillTransaction(sheet, { amount: '500', description: 'Coffee', category: 'Food' });
+      await fillTransaction(sheet, { amount: '500', title: 'Coffee', category: 'Food' });
     }
     const save = sheet.locator('button[type="submit"]');
     const opened = await sheetEntry(page);
@@ -762,8 +762,10 @@ for (const kind of ['transaction', 'transfer'] as const) {
 
     await save.tap();
     await expect.poll(() => answers.length).toBe(1);
-    // Another type takes the form away, not its save
-    await sheet.getByRole('button', { name: kind === 'transfer' ? 'Expense' : 'Transfer', exact: true }).tap();
+    // Another type would take the form, and its error, away
+    for (const name of ['Expense', 'Income', 'Transfer']) {
+      await expect(sheet.getByRole('button', { name, exact: true })).toBeDisabled();
+    }
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
     await expect(question(page)).toHaveCount(0);

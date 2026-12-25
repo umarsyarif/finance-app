@@ -1,6 +1,6 @@
-// Scenarios T1–T8 (see SCENARIOS.md)
+// Scenarios T1–T9 (see SCENARIOS.md)
 import { type Page } from '@playwright/test';
-import { test, expect, signUp, seedWallet, seedCategory, seedTx, walletBalance, prevMonth, nextMonth, thisMonth, row, fillTransaction, saveButton } from './helpers';
+import { test, expect, signUp, seedWallet, seedCategory, seedTx, walletBalance, prevMonth, nextMonth, thisMonth, row, fillTransaction, saveButton, openAddSheet } from './helpers';
 
 const monthLabel = (offset: number) => {
   const now = new Date();
@@ -40,13 +40,13 @@ test('T2 details modal contains no placeholder text', async ({ page }) => {
   await expect(details(page)).not.toContainText('확인');
 });
 
-test('T3 edit amount and description updates list and balance', async ({ page }) => {
+test('T3 edit amount and title updates list and balance', async ({ page }) => {
   const { wallet } = await setup(page, 't3');
   await row(page, 'Lunch').click();
   await details(page).getByRole('button', { name: 'Edit' }).click();
 
   const sheet = editSheet(page);
-  await fillTransaction(sheet, { description: 'Dinner', amount: '15000' });
+  await fillTransaction(sheet, { title: 'Dinner', amount: '15000' });
   await saveButton(sheet).click();
 
   await expect(row(page, 'Dinner')).toBeVisible();
@@ -115,4 +115,21 @@ test('T8 each month lists only its own transactions', async ({ page }) => {
   await prevMonth(page);
   await expect(row(page, 'last-month-row')).toBeVisible();
   await expect(row(page, 'Lunch')).toBeHidden();
+});
+
+test('T9 a note typed when adding is found by search and not shown in the row', async ({ page }) => {
+  await setup(page, 't9');
+  const sheet = await openAddSheet(page);
+  await fillTransaction(sheet, { title: 'Kimbap', amount: '3000', category: 'Food' });
+  await sheet.getByRole('button', { name: 'Add note' }).click();
+  await expect(sheet.getByLabel('Note')).toBeFocused();
+  await sheet.getByLabel('Note').fill('Near Sinchon');
+  await saveButton(sheet).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(row(page, 'Kimbap')).toBeVisible();
+  await expect(page.getByText('Near Sinchon')).toHaveCount(0);
+
+  await page.getByRole('searchbox', { name: 'Search this month' }).fill('sinchon');
+  await expect(row(page, 'Kimbap')).toBeVisible();
+  await expect(row(page, 'Lunch')).toHaveCount(0);
 });

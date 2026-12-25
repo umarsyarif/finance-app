@@ -27,7 +27,7 @@ regression suite `app.e2e.ts`.
 |---|---|---|
 | D1 | Add income via the sheet | Balance and Income go up; row appears in Latest |
 | D2 | Add expense via the sheet | Balance goes down, Expense goes up; row in Latest |
-| D3 | Submit the sheet with no description / zero amount | Validation error, nothing created |
+| D3 | Submit the sheet with no title / zero amount | Validation error, nothing created |
 | D4 | Amount above the server cap | Server message shown, nothing created |
 | D5 | Create a category inline from the sheet's category box | New category is selected and the transaction saves with it |
 | D6 | Swipe to another wallet card on Transactions | Selected wallet and its list follow it |
@@ -40,14 +40,15 @@ regression suite `app.e2e.ts`.
 ## Transactions (`transactions.e2e.ts`)
 | ID | Scenario | Expected |
 |---|---|---|
-| T1 | Open a row | Details modal shows amount, description, category, wallet, date in local time |
+| T1 | Open a row | Details modal shows amount, title, category, wallet, date in local time |
 | T2 | Details modal contains no placeholder/debug text | Only real transaction data |
-| T3 | Edit amount and description | List and wallet balance update; persisted |
+| T3 | Edit amount and title | List and wallet balance update; persisted |
 | T4 | Edit category from expense to income category | Balance moves accordingly |
 | T5 | Delete with confirmation | Row gone, balance restored |
 | T6 | Cancel delete | Row stays |
 | T7 | Navigate to previous / next / future month | Correct month label; empty state for months with no data |
 | T8 | Month view only lists that month's rows | No rows from adjacent months |
+| T9 | Add with a note, then search a word only the note contains | The row is found; the note is not shown in the row |
 
 ## Wallets & categories (`wallets.e2e.ts`)
 | ID | Scenario | Expected |
@@ -193,4 +194,4 @@ regression suite `app.e2e.ts`.
 | SH24 | Close after choosing a wallet, a day, or Transfer; close a sheet filled from a bill | The first three ask, the last does not |
 | SH25 | Change a transaction in the Edit sheet, X, "Discard", Edit again | Its details are unchanged; the untouched Edit sheet closes without asking |
 | SH26 | Changed form: Back, also twice in quick succession, "Keep editing", Back, "Discard"; three times | The text stays; the history returns to the entry made by the tap that opened the sheet, and never grows; after "Discard" one Back leaves the page |
-| SH27 | Slow save of a transaction or transfer: X, Escape, a tap outside, drag down, Back; let it fail and close; save again, switch the type and let it succeed | Nothing closes or asks while it saves; after the failure each way asks and the values are there; the success closes the sheet |
+| SH27 | Slow save of a transaction or transfer: X, Escape, a tap outside, drag down, Back; let it fail and close; save again and let it succeed | Nothing closes or asks while it saves, and the type chips are disabled; after the failure each way asks and the values are there; the success closes the sheet |

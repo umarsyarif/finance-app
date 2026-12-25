@@ -105,11 +105,11 @@ export async function openAddSheet(page: Page) {
 
 export async function fillTransaction(
   sheet: ReturnType<Page['getByRole']>,
-  { type, description, amount, category }: { type?: 'Income' | 'Expense'; description?: string; amount?: string; category?: string }
+  { type, title, amount, category }: { type?: 'Income' | 'Expense'; title?: string; amount?: string; category?: string }
 ) {
   if (type) await sheet.getByRole('button', { name: type, exact: true }).click();
   if (amount !== undefined) await sheet.getByLabel('Amount').fill(amount);
-  if (description !== undefined) await sheet.getByPlaceholder('What was it for?').fill(description);
+  if (title !== undefined) await sheet.getByLabel('Title').fill(title);
   if (category) await sheet.getByRole('group', { name: 'Category' }).getByRole('button', { name: category, exact: true }).click();
 }
 
