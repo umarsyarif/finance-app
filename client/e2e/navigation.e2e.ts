@@ -11,6 +11,9 @@ const marked = (page: Page) => page.evaluate(() => (window as unknown as { marke
 
 const removeTransitions = (page: Page) => page.addInitScript(() => { delete (Document.prototype as Partial<Document>).startViewTransition; });
 
+// While a page slides, Chrome ignores taps and finds only <html> at any point; just after, our guard drops a click
+const settled = (page: Page) => expect(page.locator('html[data-nav], html[data-tap-guard]')).toHaveCount(0);
+
 // Profile scrolled down a little, then its Wallets row tapped
 async function openWalletsFromProfile(page: Page) {
   await page.goto('/profile');
@@ -19,6 +22,7 @@ async function openWalletsFromProfile(page: Page) {
   await tabScroller(page).evaluate((el) => el.scrollTo(0, 170));
   await page.getByRole('button', { name: /Wallets & categories/ }).click();
   await expect(pushedPage(page).getByRole('heading', { name: 'Wallets' })).toBeVisible();
+  await settled(page);
 }
 
 // NV1–NV3 also run with reduced motion (NV7) and without browser page transitions (NV8)
@@ -151,6 +155,7 @@ test('NV6 double-clicking a wallet arrow opens Wallets once; one Back returns to
   const sameTick = () => arrow.evaluate((el: HTMLElement) => { el.click(); el.click(); }); // before the page can change
   for (const twice of [() => arrow.dblclick(), () => doubleTap(page, arrow), sameTick]) {
     await expect(arrow).toBeVisible();
+    await settled(page);
     await twice();
     await expect(pushedPage(page).getByRole('heading', { name: 'Wallets' })).toBeVisible();
     await pause(page);
@@ -164,7 +169,6 @@ test('NV6 double-clicking a wallet arrow opens Wallets once; one Back returns to
 test('NV9 the browser Back and Forward buttons never animate', async ({ page }) => {
   await signUp(page, 'nv9');
   await openWalletsFromProfile(page);
-  await expect(page.locator('html[data-nav]')).toHaveCount(0);
   await page.evaluate(() => {
     const w = window as unknown as { navs: string[] };
     w.navs = [];
@@ -236,7 +240,7 @@ for (const [how, prepare] of both) test(`NV11 a notification that opens Home ret
   await tabScroller(page).evaluate((el) => { el.dataset.same = 'yes'; });
   await page.getByRole('link', { name: 'Notifications, 1 unread' }).click();
   // Double tapped: the second tap must not close the sheet it opens
-  await expect(page.locator('html[data-nav], html[data-tap-guard]')).toHaveCount(0); // Chrome ignores taps while a page slides
+  await settled(page);
   await doubleTap(page, pushedPage(page).getByText('Nothing logged today'));
   const sheet = page.getByRole('dialog', { name: 'Add transaction' });
   await expect(sheet).toBeVisible();
