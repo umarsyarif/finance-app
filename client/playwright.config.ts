@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 // Real browser + real backend (Postgres/Redis from `make infra`), on ports that
 // don't collide with the dev servers. Run: npm run test:e2e
 const API_PORT = 8010;
-const WEB_PORT = 5180;
+const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 5180);
 
 export default defineConfig({
   testDir: './e2e',
@@ -14,6 +14,7 @@ export default defineConfig({
   globalTeardown: './e2e/teardown.ts',
   use: {
     baseURL: `http://localhost:${WEB_PORT}`,
+    channel: process.env.E2E_CHANNEL,
     timezoneId: 'Asia/Seoul',
     serviceWorkers: 'block',
     trace: 'retain-on-failure',

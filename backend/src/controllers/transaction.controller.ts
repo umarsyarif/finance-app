@@ -28,7 +28,7 @@ export const createTransactionHandler = async (
   next: NextFunction
 ) => {
   try {
-    const { walletId, categoryId, amount, description, date } = req.body;
+    const { walletId, categoryId, amount, description, note, date } = req.body;
     const userId = res.locals.user.id;
 
     // Verify the wallet belongs to the authenticated user
@@ -52,6 +52,7 @@ export const createTransactionHandler = async (
       category: { connect: { id: categoryId } },
       amount,
       description,
+      note,
       date: processedDate,
     });
 
@@ -186,7 +187,7 @@ export const updateTransactionHandler = async (
 ) => {
   try {
     const { transactionId } = req.params;
-    const { walletId, categoryId, amount, description, date } = req.body;
+    const { walletId, categoryId, amount, description, note, date } = req.body;
     const userId = res.locals.user.id;
 
     const existingTransaction = await findUniqueTransaction({ 
@@ -222,6 +223,7 @@ export const updateTransactionHandler = async (
     if (categoryId) updateData.category = { connect: { id: categoryId } };
     if (amount !== undefined) updateData.amount = amount;
     if (description !== undefined) updateData.description = description;
+    if (note !== undefined) updateData.note = note;
     if (date) updateData.date = processTransactionDate(date);
 
     const transaction = await updateTransaction({ id: transactionId }, updateData);

@@ -97,7 +97,9 @@ model Transaction {
   walletId    String
   categoryId  String
   amount      Decimal     @db.Decimal(19,4)
+  // The transaction's title in the app; the name stays for older clients and rollbacks
   description String?
+  note        String?
   date        DateTime
   transferId  String?
   createdAt   DateTime    @default(now())

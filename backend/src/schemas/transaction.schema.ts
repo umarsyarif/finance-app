@@ -5,6 +5,9 @@ import { object, string, number, date, TypeOf, z } from 'zod';
 export const MAX_AMOUNT = 999_999_999_999;
 export const MAX_PAGE_SIZE = 1000;
 
+// Omitted stays undefined (update leaves it alone); blank or null clears it
+const note = string().trim().max(1000, 'Note is too long').nullish().transform((v) => (v === undefined ? undefined : v || null));
+
 export const createTransactionSchema = object({
   body: object({
     walletId: string({
@@ -17,6 +20,7 @@ export const createTransactionSchema = object({
       required_error: 'Amount is required',
     }).positive('Amount must be greater than 0').max(MAX_AMOUNT, 'Amount is too large'),
     description: string().optional(),
+    note,
     date: string({
       required_error: 'Date is required',
     }).refine((val) => !isNaN(Date.parse(val)), {
@@ -34,6 +38,7 @@ export const updateTransactionSchema = object({
     categoryId: string().optional(),
     amount: number().positive('Amount must be greater than 0').max(MAX_AMOUNT, 'Amount is too large').optional(),
     description: string().optional(),
+    note,
     date: string().optional().refine((val) => !val || !isNaN(Date.parse(val)), {
       message: 'Invalid date format',
     }),
