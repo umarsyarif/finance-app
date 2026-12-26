@@ -44,13 +44,7 @@ export function DateTimePicker({
     }
   }, [date])
 
-  const handleDateSelect = (newDate: Date | undefined) => {
-    if (!newDate) {
-      setSelectedDate(undefined)
-      onSelect?.(undefined)
-      return
-    }
-
+  const handleDateSelect = (newDate: Date) => {
     // If we have a time value, combine it with the new date
     if (showTime && timeValue) {
       const [hours, minutes] = timeValue.split(":")
@@ -105,6 +99,7 @@ export function DateTimePicker({
         <div className="p-3">
           <Calendar
             mode="single"
+            required // or a tap on the chosen day would clear the date
             selected={selectedDate}
             onSelect={handleDateSelect}
             initialFocus
