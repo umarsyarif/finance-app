@@ -211,13 +211,13 @@ Near-flat, tonal layering. Depth comes from Surface sitting on Canvas, not from 
 ### Buttons
 - **Shape:** fully rounded pills (`rounded.pill`).
 - **Primary:** Ink fill, Surface text, 52px tall, full width in forms and sheets ("Add expense", "Sign in"). One per screen or sheet.
-- **Pill (secondary):** Surface fill, Ink text, 44px tall, optional 18px leading icon. Used for page-level actions next to the title ("Add", "This month").
+- **Pill (secondary):** Surface fill, Ink text, 44px tall, optional 18px leading icon. Used for page-level actions next to the title ("Add", "This month"). On a card it takes Sunken Surface and no shadow (`onCard`), or it would disappear into the card.
 - **Icon button:** 44px Surface circle with an Ink icon (notification bell, mark all read). The "open" affordance on cards uses a 36px Sunken Surface circle with an arrow-up-right icon and a 44px touch target.
 - **Destructive:** Surface pill with Expense Coral text; confirm step uses an Expense Coral fill with Surface text.
 - **Hover / Press / Focus:** press shrinks (see Motion and touch feedback); focus shows a 2px Ink ring with 2px offset (Ink-dark ring in dark theme). Lime is never the focus color (too low contrast).
 
 ### Chips (filters and segmented controls)
-- **Style:** 44px pill, Surface fill, Muted Ink text. A leading 32px Sunken Surface circle holds the count in Ink label weight 600 ("5 All", "3 Income").
+- **Style:** 44px pill, Surface fill, Muted Ink text. A leading 32px Sunken Surface circle holds the count in Ink label weight 600 ("5 All", "3 Income"). On a card, unselected chips take Sunken Surface and no shadow (`onCard`).
 - **Selected:** Lime Mist fill, Ink text weight 600, count circle turns Surface. No checkmark needed.
 - **Use:** transaction type filters (All / Income / Expense), the Wallets vs Categories switch, theme choice in Profile. Rows of chips scroll horizontally, never wrap.
 
@@ -266,12 +266,13 @@ Bottom sheets for create/edit flows: 28px top corners, a 4px × 36px handle, the
 ### Screen map
 How each existing screen adopts the system.
 
-- **Home:** title "Home" with the notification bell. Currency chips (only with two currencies), Total card, wallet cards in a horizontal snap-scroll row (one card plus a peek of the next; long-press sets main, shown by a small Lime Mist "Main" tag), "Latest" with five Transaction Rows and "See all transactions", then the month switcher, the Summary (Income, Expense, Net in one card; category bars below) and the year chart.
+- **Home:** title "Home" with the notification bell. Currency chips (only with two currencies), Total card, wallet cards in a horizontal snap-scroll row (one card plus a peek of the next; long-press sets main, shown by a small Lime Mist "Main" tag), "Latest" with five Transaction Rows and "See all transactions", then the month switcher, the Summary (Income, Expense, Net in one card, a line each: label left, full amount right, never cut; category bars below) and the year chart.
 - **Transactions:** wallet cards; month switcher; search field (title, note, category); filter chips All / Income / Expense with counts; rows grouped by day, each day a Label header ("Thu, 3 Oct") with its count over one card of rows; "Load more" as a full-width Pill at the end.
 - **Transaction page:** tile, signed amount in Headline, title, one card of label/value rows (Type, Category, Wallet, Date; a transfer shows From and To with both amounts), a Note card only when there is a note, then "Delete transaction" ("Delete transfer") as a destructive Pill. "Edit" in the top bar opens the sheet over the page.
 - **Add / Edit transaction (sheet):** type chips (Add also has Transfer and a scan button), Display-size amount, "Title", category chips scrolling horizontally with "+ New", wallet and date selectors, "Add note" (opens the note field; already open when there is a note), Primary button.
 - **Wallets & Categories:** title "Wallets"; Pill "Add wallet" / "Add category"; segmented chips "Wallets n" / "Categories n". Wallets: stacked cards. Categories: one card of rows (icon tile, name, type, edit and delete).
 - **Profile:** profile card, counts, then grouped cards (Money, Appearance with Light / Dark / System chips, Notifications, Security) and "Sign out".
+- **Lock screen (Face ID):** covers the whole app on Canvas, also over an open sheet and the bottom bar; what was open is still there after unlocking.
 - **Auth (Login / Register):** no bottom bar. Canvas background, app mark, Display title, fields stacked, Primary button full width, secondary link in Body Muted Ink.
 - **Empty states:** one short sentence in Body Muted Ink plus the single Pill that fixes it ("Add a wallet"). No illustrations.
 
