@@ -31,7 +31,7 @@ function IconButton({ label, children, onClick }: { label: string; children: Rea
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted hover:bg-border focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-4"
+      className="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-muted hover:bg-border focus-visible:outline-2 focus-visible:outline-ring after:absolute after:-inset-1 [&_svg]:size-4"
     >
       {children}
     </button>

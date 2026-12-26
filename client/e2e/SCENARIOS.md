@@ -78,6 +78,7 @@ regression suite `app.e2e.ts`.
 | W12 | Rename an IDR wallet | Currency stays IDR |
 | W13 | Pick an icon for a category | Saved; shown on the Categories tab and on its transaction rows instead of the letter |
 | W14 | Give a wallet a description | Cards show "<description> · KRW" instead of the transaction count |
+| W15 | Touch areas of the Edit and Delete icons of a wallet and a category | 44px each, with a gap between them |
 
 ## Home (`home.e2e.ts`)
 | ID | Scenario | Expected |

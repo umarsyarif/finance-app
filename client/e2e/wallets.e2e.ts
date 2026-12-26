@@ -1,4 +1,4 @@
-// Scenarios W1–W11 (see SCENARIOS.md)
+// Scenarios W1–W15 (see SCENARIOS.md)
 import { type Page } from '@playwright/test';
 import { test, expect, API, signUp, api, seedWallet, seedCategory, seedTx, walletBalance, card, thisMonth } from './helpers';
 
@@ -217,4 +217,25 @@ test('W14 a wallet description replaces the transaction count on its card', asyn
   await expect(card(page, 'Won')).not.toContainText('transactions');
   await page.goto('/transactions');
   await expect(page.locator('article[aria-label="Won"]')).toContainText('Shinhan debit card · KRW');
+});
+
+test('W15 Edit and Delete each answer over 44px, without overlapping', async ({ page }) => {
+  await signUp(page, 'w15');
+  await seedWallet(page, 'KRW', 1000, 'Cash');
+  await seedCategory(page, 'EXPENSE', 'Food');
+  await openCategories(page);
+  for (const [tab, name] of [['Categories', 'Food'], ['Wallets', 'Cash']]) {
+    await page.getByRole('radio', { name: new RegExp(tab) }).click();
+    const edit = (await page.getByRole('button', { name: `Edit ${name}` }).boundingBox())!;
+    const remove = (await page.getByRole('button', { name: `Delete ${name}` }).boundingBox())!;
+    const at = (x: number, y: number) => page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.getAttribute('aria-label') ?? null, [x, y]);
+    for (const [button, label] of [[edit, `Edit ${name}`], [remove, `Delete ${name}`]] as const) {
+      const [x, y] = [button.x + button.width / 2, button.y + button.height / 2];
+      for (const d of [-21.5, 21.5]) {
+        expect(await at(x + d, y)).toBe(label);
+        expect(await at(x, y + d)).toBe(label);
+      }
+    }
+    expect(await at((edit.x + edit.width + remove.x) / 2, edit.y + edit.height / 2)).toBeNull();
+  }
 });
