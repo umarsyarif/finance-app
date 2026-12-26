@@ -109,6 +109,22 @@ describe('Home', () => {
     expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
   });
 
+  it('says that Latest could not load and offers another try, which shows a placeholder', () => {
+    wallets = mixed;
+    const refetch = vi.fn();
+    txState = { error: 'Failed to fetch transactions', refetch };
+    const { rerender } = renderHome();
+    expect(screen.queryByText(/No transactions yet/)).not.toBeInTheDocument();
+    expect(screen.getByText('Failed to fetch transactions')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+
+    txState = { loading: true, error: null, refetch };
+    rerender(<MemoryRouter><Dashboard /></MemoryRouter>);
+    expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
+    expect(screen.queryByText(/No transactions yet/)).not.toBeInTheDocument();
+  });
+
   it('shows the stats error when the query failed with no data', () => {
     wallets = mixed;
     statsState = { error: 'Failed to fetch statistics' };

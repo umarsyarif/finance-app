@@ -1,4 +1,4 @@
-// Scenarios H1–H14 (see SCENARIOS.md)
+// Scenarios H1–H16 (see SCENARIOS.md)
 import { type Page } from '@playwright/test';
 import { test, expect, api, signUp, seedWallet, seedCategory, seedTx, thisMonth, prevMonth, card, row, openAddSheet, fillTransaction, saveButton, pullDown } from './helpers';
 
@@ -211,4 +211,45 @@ test('H14 Home scrolls inside the shell: the tab bar stays, a pull while scrolle
   await nav.getByRole('link', { name: 'Transactions' }).click();
   await expect(page.getByRole('heading', { name: 'Transactions' })).toBeVisible();
   expect(await scroller.evaluate((el) => el.scrollTop)).toBe(0);
+});
+
+test('H15 another month never shows the numbers of the one before', async ({ page }) => {
+  await setup(page, 'h15');
+  await expect(summary(page)).toContainText('+₩3,000,000');
+  let release = () => {};
+  const held = new Promise<void>((r) => { release = r; });
+  await page.route('**/api/stats/**', async (route) => { await held; await route.continue(); });
+  // The Summary as of every change of the page, from the tap on
+  await page.evaluate(() => {
+    const w = window as unknown as { seen: string[] };
+    w.seen = [];
+    const month = document.querySelector('[aria-label="Previous month"]')!.parentElement!;
+    const before = month.textContent;
+    new MutationObserver(() => {
+      if (month.textContent === before) return;
+      w.seen.push([...document.querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent === 'Summary')?.textContent ?? 'placeholder');
+    }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true });
+  });
+  await prevMonth(page);
+  await expect(summary(page)).toHaveCount(0);
+  await expect(page.getByRole('status', { name: 'Loading' })).toBeVisible();
+  expect([...new Set(await page.evaluate(() => (window as unknown as { seen: string[] }).seen))]).toEqual(['placeholder']);
+  release();
+  await expect(summary(page)).toContainText('No transactions in');
+  await expect(summary(page)).not.toContainText('3,000,000');
+});
+
+test('H16 when Latest could not load it says so, and "Try again" loads it', async ({ page }) => {
+  await signUp(page, 'h16');
+  const wallet = await seedWallet(page, 'KRW', 100000, 'Main KRW');
+  await seedTx(page, wallet, await seedCategory(page, 'EXPENSE', 'Food'), 'lunch', thisMonth(1), 5000);
+  const isLatest = (url: URL) => url.pathname === '/api/transactions' && url.searchParams.get('limit') === '5';
+  await page.route(isLatest, (route) => route.fulfill({ status: 500, json: { message: 'Something went wrong' } }));
+  await page.goto('/');
+  await expect(latest(page)).toContainText('Something went wrong');
+  await expect(latest(page)).not.toContainText('No transactions yet');
+  await page.unroute(isLatest);
+  await latest(page).getByRole('button', { name: 'Try again' }).click();
+  await expect(row(page, 'lunch')).toBeVisible();
+  await expect(latest(page).getByRole('button', { name: 'Try again' })).toHaveCount(0);
 });

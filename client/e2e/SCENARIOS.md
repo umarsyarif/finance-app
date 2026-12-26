@@ -99,6 +99,8 @@ regression suite `app.e2e.ts`.
 | H12 | New user with one wallet, no transactions | "No transactions yet" prompt and zeroes, no error |
 | H13 | Pull down at the top of Home after a transaction is added elsewhere | Latest shows it without a page reload |
 | H14 | Scroll Home to the end, pull down there, then open Transactions | Only the content scrolls, the tab bar stays; no refresh; Transactions starts at the top |
+| H15 | Home, previous month, while its numbers take long | A placeholder at once, never the numbers of the month before; then the chosen month's |
+| H16 | Latest fails to load; "Try again" | The message instead of "No transactions yet"; then the rows |
 
 ## Profile (`profile.e2e.ts`)
 | ID | Scenario | Expected |

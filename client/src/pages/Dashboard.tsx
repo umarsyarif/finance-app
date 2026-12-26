@@ -46,10 +46,10 @@ export default function Dashboard() {
   const ready = walletIds.length > 0;
   const total = inCurrency.reduce((sum, w) => sum + Number(w.balance), 0);
 
-  const { transactions: latest, loading: latestLoading } = useTransactions({ walletIds, limit: LATEST, refreshKey: dataVersion, enabled: ready });
+  const { transactions: latest, loading: latestLoading, error: latestError, refetch: refetchLatest } = useTransactions({ walletIds, limit: LATEST, refreshKey: dataVersion, enabled: ready });
   // A refresh keeps Latest on screen, also when it is empty; only another currency gets the skeleton
   const shownLatest = useRef<string | null>(null);
-  if (!latestLoading) shownLatest.current = currency ?? null;
+  if (!latestLoading) shownLatest.current = latestError && latest.length === 0 ? null : currency ?? null; // after an error, Try again shows it too
 
   const y = month.getFullYear();
   const m = month.getMonth() + 1;
@@ -110,6 +110,11 @@ export default function Dashboard() {
             <h2 className="px-1 text-[19px] font-bold">Latest</h2>
             {latestLoading && shownLatest.current !== currency ? (
               <Loading><RowsSkeleton rows={5} /></Loading>
+            ) : latestError && latest.length === 0 ? (
+              <div className="space-y-3 py-4 text-center">
+                <p className="text-expense">{latestError}</p>
+                <PillButton onClick={refetchLatest}>Try again</PillButton>
+              </div>
             ) : latest.length === 0 ? (
               <p className="rounded-[24px] bg-card p-6 text-center text-muted-foreground shadow-resting">No transactions yet. Tap + to add one.</p>
             ) : (

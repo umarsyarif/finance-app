@@ -57,6 +57,9 @@ export function useStats(filters: StatsFilters = {}): UseStatsReturn {
   const [error, setError] = useState<string | null>(null);
   const { isOnline, saveOfflineData, getOfflineData } = useOffline();
   const latestRequest = useRef(0);
+  // The query whose result is on screen
+  const query = JSON.stringify([filters.startDate, filters.endDate, filters.walletIds, filters.categoryId, filters.year, filters.month]);
+  const shown = useRef<string | null>(null);
 
   const fetchStats = async () => {
     // Only the newest request may write state, so a slow older query can't overwrite a newer one
@@ -101,7 +104,8 @@ export function useStats(filters: StatsFilters = {}): UseStatsReturn {
         const cachedBreakdown = getOfflineData(breakdownKey);
         const cachedIncome = getOfflineData(incomeKey);
         const cachedTrend = getOfflineData(trendKey);
-        if (!cachedSummary && !cachedBreakdown && !cachedIncome && !cachedTrend) return false;
+        // The trend is the whole year's: on its own it would show this month as one without transactions
+        if (!cachedSummary) return false;
         setMonthlySummary(cachedSummary || null);
         setCategoryBreakdown(cachedBreakdown || []);
         setIncomeBreakdown(cachedIncome || []);
@@ -152,21 +156,25 @@ export function useStats(filters: StatsFilters = {}): UseStatsReturn {
         setError(err.response?.data?.message || 'Failed to fetch statistics');
       }
     } finally {
-      if (!stale()) setLoading(false);
+      if (!stale()) {
+        shown.current = query;
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
     if (filters.enabled === false) return;
     fetchStats();
-  }, [filters.startDate, filters.endDate, JSON.stringify(filters.walletIds), filters.categoryId, filters.year, filters.month, filters.refreshKey, filters.enabled]);
+  }, [query, filters.refreshKey, filters.enabled]);
 
   return {
     monthlySummary,
     categoryBreakdown,
     incomeBreakdown,
     trendData,
-    loading,
+    // Also true in the render where the query just changed, before its request starts
+    loading: loading || shown.current !== query,
     error,
     refetch: fetchStats,
   };

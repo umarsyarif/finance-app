@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { toast } from 'sonner';
 import { useAppNavigate } from '@/hooks/use-app-navigate';
 import { useWallets } from '@/hooks/use-wallets';
 import axios from '@/lib/axios';
+import { useAppShell } from '@/components/app-layout';
 import { getStartOfMonth, getEndOfMonth } from '@/lib/date-utils';
 import { formatAmount, walletCaption } from '@/lib/format-utils';
 import { cn } from '@/lib/utils';
@@ -27,6 +29,7 @@ const LONG_PRESS_MS = 500;
 // Horizontal snap row of wallet cards (DESIGN.md "Wallet Card"); the card in view is the selected wallet
 export function WalletCards({ selectedWalletId, onSelect, onOpen, walletIds, month, refreshKey }: WalletCardsProps) {
   const { wallets: allWallets, loading, error, refetch, setMainWallet } = useWallets(refreshKey);
+  const { notifyDataChanged } = useAppShell();
   const manage = useAppNavigate().linkTo('/wallets');
   const wallets = useMemo(
     () => (walletIds ? allWallets.filter((w) => walletIds.includes(w.id)) : allWallets),
@@ -102,7 +105,12 @@ export function WalletCards({ selectedWalletId, onSelect, onOpen, walletIds, mon
 
   const makeMain = async (walletId: string) => {
     if (wallets.find((w) => w.id === walletId)?.isMain) return;
-    await setMainWallet(walletId);
+    try {
+      await setMainWallet(walletId);
+      notifyDataChanged();
+    } catch (err) {
+      toast.error((err as Error).message);
+    }
   };
   const longPressed = useRef(false);
   const startPress = (walletId: string) => {

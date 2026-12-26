@@ -61,10 +61,10 @@ export function useWallets(refreshKey = 0): UseWalletsReturn {
     }
   };
 
+  // Refetches nothing itself: call notifyDataChanged, other pages show the main wallet too
   const setMainWallet = async (walletId: string) => {
     try {
       await axios.put(`/api/wallets/${walletId}/main`);
-      await fetchWallets(); // Refetch to get updated data
     } catch (err: any) {
       console.error('Failed to set main wallet:', err);
       throw new Error(err.response?.data?.message || 'Failed to set main wallet');

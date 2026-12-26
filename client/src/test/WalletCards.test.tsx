@@ -1,20 +1,23 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { toast } from 'sonner';
 import axios from '@/lib/axios';
 import { WalletCards } from '@/components/finance/wallet-cards';
 
 vi.mock('@/lib/axios', () => ({ default: { get: vi.fn() } }));
 const setMainWallet = vi.fn();
-vi.mock('@/hooks/use-wallets', () => ({
-  useWallets: () => ({
-    wallets: [
-      { id: 'k1', name: 'Won', currency: 'KRW', isMain: true, balance: 1000, color: '#000', _count: { transactions: 0 } },
-      { id: 'i1', name: 'Rupiah', currency: 'IDR', isMain: false, balance: 5, color: '#000', _count: { transactions: 0 } },
-    ],
-    loading: false, error: null, refetch: vi.fn(), setMainWallet,
-  }),
+// The same array on every render, as from the hook: a new one makes the cards load again
+const { wallets } = vi.hoisted(() => ({
+  wallets: [
+    { id: 'k1', name: 'Won', currency: 'KRW', isMain: true, balance: 1000, color: '#000', _count: { transactions: 0 } },
+    { id: 'i1', name: 'Rupiah', currency: 'IDR', isMain: false, balance: 5, color: '#000', _count: { transactions: 0 } },
+  ],
 }));
+vi.mock('@/hooks/use-wallets', () => ({ useWallets: () => ({ wallets, loading: false, error: null, refetch: vi.fn(), setMainWallet }) }));
+const notifyDataChanged = vi.fn();
+vi.mock('@/components/app-layout', () => ({ useAppShell: () => ({ notifyDataChanged }) }));
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 
 const renderCards = (props: Parameters<typeof WalletCards>[0]) =>
   render(<MemoryRouter><WalletCards {...props} /></MemoryRouter>);
@@ -53,6 +56,32 @@ describe('WalletCards', () => {
     fireEvent.click(screen.getByLabelText('Manage Rupiah'));
     expect(onOpen).not.toHaveBeenCalled();
     vi.useRealTimers();
+  });
+
+  const longPress = async (name: string) => {
+    vi.useFakeTimers();
+    fireEvent.pointerDown(screen.getByLabelText(name, { selector: 'article' }));
+    act(() => { vi.advanceTimersByTime(600); });
+    vi.useRealTimers();
+    await act(async () => {});
+  };
+
+  it('a long press updates every page, once the server has it', async () => {
+    let done = () => {};
+    setMainWallet.mockReturnValueOnce(new Promise<void>((r) => { done = r; }));
+    renderCards({});
+    await longPress('Rupiah');
+    expect(notifyDataChanged).not.toHaveBeenCalled();
+    await act(async () => done());
+    expect(notifyDataChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('says so when the main wallet could not be changed', async () => {
+    setMainWallet.mockRejectedValueOnce(new Error('Failed to set main wallet'));
+    renderCards({});
+    await longPress('Rupiah');
+    expect(toast.error).toHaveBeenCalledWith('Failed to set main wallet');
+    expect(notifyDataChanged).not.toHaveBeenCalled();
   });
 
   it('Enter on Manage does not open; Enter on the card does', () => {
