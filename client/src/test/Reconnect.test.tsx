@@ -32,7 +32,7 @@ const online = (is: boolean) => act(async () => {
   window.dispatchEvent(new Event(is ? 'online' : 'offline'));
 });
 const shown = () => screen.queryAllByRole('listitem').map((li) => li.textContent);
-const add = (description: string) => queuePendingChange({ type: 'CREATE_TRANSACTION', payload: { description } });
+const add = (description: string) => queuePendingChange({ type: 'CREATE_TRANSACTION', payload: { description }, id: crypto.randomUUID() });
 
 beforeEach(() => {
   const store = new Map<string, string>(); // Node 25's own localStorage shadows jsdom's

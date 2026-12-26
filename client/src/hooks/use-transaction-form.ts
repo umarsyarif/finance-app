@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 import { useWallets } from './use-wallets';
 import { useCategories } from './use-categories';
@@ -139,6 +139,10 @@ export function useTransactionForm({ type, transaction, onSuccess, defaultWallet
     return true;
   };
 
+  // The server may have saved a try whose answer was lost, so the same transaction keeps its id: a second try then saves
+  // nothing new. A changed one gets another id, or the server would answer with the old one and drop the change.
+  const lastTry = useRef<{ sent: string; id: string }>(undefined);
+
   const submitForm = async (e?: React.FormEvent) => {
     e?.preventDefault();
     
@@ -161,10 +165,14 @@ export function useTransactionForm({ type, transaction, onSuccess, defaultWallet
         categoryId: formData.categoryId,
       };
 
+      const sent = JSON.stringify(transactionData);
+      if (lastTry.current?.sent !== sent) lastTry.current = { sent, id: crypto.randomUUID() };
+      const { id } = lastTry.current;
+
       let saved: Transaction | undefined;
       if (!transaction && !navigator.onLine) {
         // Offline: queue the create and sync it when the connection returns
-        queuePendingChange({ type: 'CREATE_TRANSACTION', payload: transactionData });
+        queuePendingChange({ type: 'CREATE_TRANSACTION', payload: transactionData, id });
         toast.info('Saved offline. It will sync when you are back online.');
       } else if (transaction) {
         // Update existing transaction
@@ -172,7 +180,7 @@ export function useTransactionForm({ type, transaction, onSuccess, defaultWallet
         saved = toTransaction(data.data.transaction);
       } else {
         // Create new transaction
-        await axios.post('/api/transactions', transactionData);
+        await axios.post('/api/transactions', { ...transactionData, id });
       }
 
       setSubmitSuccess(true);

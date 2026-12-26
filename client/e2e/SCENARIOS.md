@@ -62,6 +62,7 @@ regression suite `app.e2e.ts`.
 | T19 | Fill the Add form, go offline, save, go online | The list shows the row by itself, once; it is sent once, and the list asked for once, after that |
 | T20 | The server saves an offline transaction, but the app is closed before the answer arrives; open it again | One row, the balance moves once, both requests carry the same id, the queue is empty |
 | T21 | Sign out while an offline transaction is being sent, and sending fails | Login page, no error, empty queue; the next user sends nothing |
+| T22 | Add online; the server saves it but the answer is lost; Save again | One transaction, and the balance moves once |
 
 ## Wallets & categories (`wallets.e2e.ts`)
 | ID | Scenario | Expected |

@@ -64,7 +64,7 @@ describe('title and note in the form', () => {
     fireEvent.click(button('Save expense'));
     await waitFor(() => expect(axios.post).toHaveBeenCalled());
     expect(vi.mocked(axios.post).mock.calls[0]).toStrictEqual(
-      ['/api/transactions', { walletId: 'w1', categoryId: 'c1', amount: 100, description: 'Lunch', note: 'Near Sinchon', date }]);
+      ['/api/transactions', { id: expect.any(String), walletId: 'w1', categoryId: 'c1', amount: 100, description: 'Lunch', note: 'Near Sinchon', date }]);
   });
 
   it('Add note opens and focuses the field', async () => {
@@ -190,6 +190,34 @@ describe('title and note in the form', () => {
     expect(screen.queryByText('Reading photo…')).toBeNull();
   });
 
+  // The server may have saved it although its answer was lost: the same id makes a second try save nothing new
+  it('a second try sends the same id, also from the offline queue; a changed form is another transaction', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(axios.post).mockRejectedValue(new Error('Network Error'));
+    await ready(<TransactionForm initialDraft={draft} />);
+    type('Title', 'Lunch');
+    fireEvent.click(button('Food'));
+    const ids = () => vi.mocked(axios.post).mock.calls.map(([, sent]) => (sent as { id: string }).id);
+    const save = async (times: number) => {
+      fireEvent.click(button('Save expense'));
+      await waitFor(() => expect(axios.post).toHaveBeenCalledTimes(times));
+      await waitFor(() => expect(button('Save expense')).toBeEnabled());
+    };
+    await save(1);
+    await save(2);
+    expect(ids()[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(ids()[1]).toBe(ids()[0]);
+
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    fireEvent.click(button('Save expense'));
+    await waitFor(() => expect(queuePendingChange).toHaveBeenCalledWith(expect.objectContaining({ id: ids()[0] })));
+
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    type('Amount', '200');
+    await save(3);
+    expect(ids()[2]).not.toBe(ids()[0]);
+  });
+
   it('an offline save queues the note with the transaction', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     await ready(<TransactionForm initialDraft={draft} />);
@@ -198,7 +226,7 @@ describe('title and note in the form', () => {
     fireEvent.click(button('Add note'));
     type('Note', 'Near Sinchon');
     fireEvent.click(button('Save expense'));
-    expect(queuePendingChange).toHaveBeenCalledWith({ type: 'CREATE_TRANSACTION', payload: expect.objectContaining({ description: 'Lunch', note: 'Near Sinchon' }) });
+    expect(queuePendingChange).toHaveBeenCalledWith({ type: 'CREATE_TRANSACTION', payload: expect.objectContaining({ description: 'Lunch', note: 'Near Sinchon' }), id: expect.any(String) });
   });
 
   it.each([

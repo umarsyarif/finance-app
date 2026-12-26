@@ -157,6 +157,7 @@ describe('Transaction Form Date Handling', () => {
       
       // Verify the date is submitted in ISO format
       expect(mockPost).toHaveBeenCalledWith('/api/transactions', {
+        id: expect.any(String),
         walletId: 'wallet-1',
         categoryId: 'cat-1',
         amount: 100,

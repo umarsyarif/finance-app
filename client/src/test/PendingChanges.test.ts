@@ -9,7 +9,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.f
 const KEY = 'finance-app-pending-changes';
 let answerPost: (ok: boolean) => void;
 
-const add = (description: string) => queuePendingChange({ type: 'CREATE_TRANSACTION', payload: { description } });
+const add = (description: string) => queuePendingChange({ type: 'CREATE_TRANSACTION', payload: { description }, id: crypto.randomUUID() });
 const queue = () => JSON.parse(localStorage.getItem(KEY) ?? '[]') as { id: string; userId: string; payload: { description: string } }[];
 const titles = () => queue().map((c) => c.payload.description);
 const posted = () => vi.mocked(axios.post).mock.calls.map(([, body]) => body as { id: string; description: string });

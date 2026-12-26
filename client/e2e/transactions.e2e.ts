@@ -1,4 +1,4 @@
-// Scenarios T1–T21 (see SCENARIOS.md)
+// Scenarios T1–T22 (see SCENARIOS.md)
 import { type BrowserContext, type Page, type Request } from '@playwright/test';
 import { test, expect, api, signUp, seedWallet, seedCategory, seedTx, walletBalance, prevMonth, nextMonth, thisMonth, row, listRow, pushedPage as details, backButton, card, fillTransaction, saveButton, openAddSheet } from './helpers';
 
@@ -507,4 +507,23 @@ test('T21 signing out while an offline transaction is being sent', async ({ page
   await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
   await page.waitForTimeout(500);
   expect(sent).toBe(1);
+});
+
+test('T22 saving again after the answer was lost saves the transaction once', async ({ page }) => {
+  const { wallet } = await setup(page, 't22');
+  const sheet = await openAddSheet(page);
+  await fillTransaction(sheet, { amount: '500', title: 'Coffee', category: 'Food' });
+  // The server saves it, but the connection drops before the answer arrives
+  await page.route('**/api/transactions', async (route) => {
+    if (!isCreate(route.request())) return route.fallback();
+    await route.fetch();
+    await route.abort();
+  });
+  await saveButton(sheet).click();
+  await expect(sheet.getByRole('alert')).toHaveText('Failed to submit transaction');
+  await page.unroute('**/api/transactions');
+  await saveButton(sheet).click();
+  await expect(sheet).toBeHidden();
+  await expect(row(page, 'Coffee')).toHaveCount(1);
+  expect(await walletBalance(page, wallet)).toBe(87500);
 });

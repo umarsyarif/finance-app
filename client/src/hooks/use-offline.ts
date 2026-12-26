@@ -71,9 +71,9 @@ export function clearOfflineStorage() {
 }
 
 // Queue a write made while offline; it is replayed by syncPendingChanges when back online
-export function queuePendingChange(change: Pick<PendingChange, 'type' | 'payload'>) {
+export function queuePendingChange(change: Omit<PendingChange, 'userId'>) {
   if (!owner) return;
-  writeQueue([...readQueue(), { ...change, id: crypto.randomUUID(), userId: owner }]);
+  writeQueue([...readQueue(), { ...change, userId: owner }]);
 }
 
 // Sends the queue. Several components ask for it; they share one run, or a change would be sent twice.
