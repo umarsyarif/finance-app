@@ -231,8 +231,18 @@ test('D13 Add opens with the cursor in the amount', async ({ page }) => {
   await seedWallet(page);
   await seedCategory(page, 'EXPENSE', 'Food');
   await page.goto('/');
-  const sheet = await openAddSheet(page);
+  await expect(page.getByRole('button', { name: 'Add transaction' })).toBeVisible();
+  // During the tap itself: an iPhone opens the keyboard for nothing later, such as data that has just loaded
+  expect(await page.getByRole('button', { name: 'Add transaction' }).evaluate((el: HTMLElement) => { el.focus(); el.click(); return document.activeElement?.id; })).toBe('amount');
+  const sheet = page.getByRole('dialog', { name: 'Add transaction' });
+  await expect(sheet.getByRole('button', { name: 'Food' })).toBeVisible();
   await expect(sheet.getByLabel('Amount')).toBeFocused();
   await page.keyboard.type('700');
   await expect(sheet.getByLabel('Amount')).toHaveValue('700');
+  await sheet.getByLabel('Amount').fill('');
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  const question = page.getByRole('alertdialog');
+  await question.getByRole('button', { name: 'Discard' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add transaction' })).toBeFocused();
 });

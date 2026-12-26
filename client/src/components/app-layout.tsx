@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import axios from '@/lib/axios';
@@ -85,6 +86,8 @@ export function AppLayout({ tabs, pushed }: { tabs: React.ReactNode; pushed: Rea
   const [searchParams, setSearchParams] = useSearchParams();
   const [draft, setDraft] = useState<TransactionDraft | undefined>();
   const add = searchParams.get('add');
+  // At once, inside the tap: the form puts the cursor in Amount, and iOS opens the keyboard for nothing later
+  const openAdd = () => flushSync(() => { setDraft(undefined); setIsAddOpen(true); });
   // Notification deep link: ?add=new or ?add=bill:<id> opens the Add sheet (prefilled from the bill)
   useEffect(() => {
     if (!add) return;
@@ -162,7 +165,7 @@ export function AppLayout({ tabs, pushed }: { tabs: React.ReactNode; pushed: Rea
             </div>
             {/* In Routes so that its active tab is the covered page, not the pushed one */}
             <Routes location={tabLocation}>
-              <Route path="*" element={<AppFooter onAdd={() => { setDraft(undefined); setIsAddOpen(true); }} />} />
+              <Route path="*" element={<AppFooter onAdd={openAdd} />} />
             </Routes>
           </div>
         )}

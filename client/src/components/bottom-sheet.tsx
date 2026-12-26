@@ -23,7 +23,10 @@ export function BottomSheet({ open, onOpenChange, title, description = title, di
   const [asking, setAsking] = useState(false); // "Discard changes?" is open
   // Every opening gets fresh content, also when the previous one is still on its way down
   const [opening, setOpening] = useState({ open, count: 0 });
+  // Read before the content is there, which may take the focus as it appears
+  const opener = useRef(open ? document.activeElement as HTMLElement | null : null);
   if (opening.open !== open) {
+    if (open && !present) opener.current = document.activeElement as HTMLElement | null;
     setOpening({ open, count: opening.count + 1 });
     setAsking(false);
     if (open) setPresent(true);
@@ -37,7 +40,6 @@ export function BottomSheet({ open, onOpenChange, title, description = title, di
   const [panel, setPanel] = useState<HTMLElement | null>(null);
   const backdrop = useRef<HTMLDivElement>(null);
   const motion = useRef<SheetMotion | null>(null);
-  const opener = useRef<HTMLElement | null>(null);
 
   useLayoutEffect(() => {
     if (!panel || !backdrop.current) return;
@@ -52,7 +54,6 @@ export function BottomSheet({ open, onOpenChange, title, description = title, di
       if (latest.current.dirty) setAsking(true);
       return !latest.current.dirty;
     };
-    opener.current = document.activeElement as HTMLElement | null;
     const mine = createSheetMotion(panel, backdrop.current, gone, mayClose);
     motion.current = mine;
     const release = openSheetEntry(() => {

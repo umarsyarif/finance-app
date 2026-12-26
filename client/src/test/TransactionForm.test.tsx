@@ -267,6 +267,20 @@ describe('the amount', () => {
     expect(body()).toMatchObject({ amount: 48500.5, description: 'Tea' });
   });
 
+  it('Add starts with the cursor in it before the wallets and categories are there: a phone opens the keyboard only during the tap', async () => {
+    const get = vi.mocked(axios.get).getMockImplementation()!;
+    let load!: () => void;
+    const loading = new Promise<void>((r) => { load = r; });
+    vi.mocked(axios.get).mockImplementation(async (...args) => { await loading; return get(...args); });
+    render(<TransactionForm />);
+    expect(amount()).toHaveFocus();
+    type('Amount', '700');
+    await act(async () => load());
+    expect(await screen.findByRole('button', { name: 'Food' })).toBeInTheDocument();
+    expect(amount()).toHaveValue('700');
+    expect(amount()).toHaveFocus();
+  });
+
   it('Add starts with the cursor in it, but not again after Transfer and back', async () => {
     await ready(<TransactionForm />);
     expect(amount()).toHaveFocus();

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Camera, Loader2, Plus } from 'lucide-react';
 import { isAxiosError, isCancel } from 'axios';
@@ -15,7 +15,7 @@ import { CategoryIcon } from './category-icon';
 import { TransferForm } from './transfer-form';
 import { cn } from '@/lib/utils';
 import axios from '@/lib/axios';
-import { FormSkeleton, Loading } from '@/components/skeletons';
+import { Bone, FormSkeleton, Loading } from '@/components/skeletons';
 
 type TransactionType = 'INCOME' | 'EXPENSE';
 
@@ -173,15 +173,17 @@ export function TransactionForm({
     }
   };
 
-  // Adding starts in the amount, once: not after Transfer and back. preventScroll: the sheet is still sliding up
+  // Adding starts in the amount, once: not after Transfer and back. It does not wait for the wallets and categories:
+  // iOS opens the keyboard only during the tap (AppLayout opens the sheet inside it). preventScroll: it is still sliding up
   const loadingForm = (loadingWallets && wallets.length === 0) || (loadingCategories && categories.length === 0);
   const amountInput = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (!loadingForm && !transaction && !initialDraft) amountInput.current?.focus({ preventScroll: true });
+  const filled = Boolean(transaction || initialDraft);
+  useLayoutEffect(() => {
+    if (!filled) amountInput.current?.focus({ preventScroll: true });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadingForm]);
+  }, []);
 
-  if (loadingForm) {
+  if (loadingForm && filled) {
     return <Loading><FormSkeleton /></Loading>;
   }
 
@@ -248,7 +250,8 @@ export function TransactionForm({
       <div className="space-y-2">
         <Label id="category-label">Category</Label>
         <div role="group" aria-labelledby="category-label" className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1">
-          {categories.map((category) => (
+          {loadingForm && <Loading className="flex gap-2"><Bone className="h-11 w-24" /><Bone className="h-11 w-28" /><Bone className="h-11 w-24" /></Loading>}
+          {!loadingForm && categories.map((category) => (
             <ChoiceChip
               key={category.id}
               selected={formData.categoryId === category.id}
@@ -260,7 +263,7 @@ export function TransactionForm({
               </span>
             </ChoiceChip>
           ))}
-          {newCategory === null && (
+          {!loadingForm && newCategory === null && (
             <ChoiceChip onClick={() => setNewCategory('')}>
               <span className="flex items-center gap-1"><Plus className="size-4" /> New</span>
             </ChoiceChip>

@@ -40,7 +40,7 @@ regression suite `app.e2e.ts`.
 | D10 | Bottom navigation (Home, Transactions, Assets, Profile) | Each tab opens its page |
 | D11 | Long-press an IDR card while a KRW wallet is Main | Both stay Main: one Main wallet per currency |
 | D12 | Type 48500 as the amount, delete and type around the comma, save | "48,500" while typing; the cursor stays where the digit was; 48500 is saved |
-| D13 | Open Add and type at once | The digits land in the amount |
+| D13 | Tap +, before the wallets and categories have loaded; type; close | The cursor is in Amount during the tap itself (an iPhone opens the keyboard for nothing later); closed, + has the focus again |
 
 ## Transactions (`transactions.e2e.ts`)
 | ID | Scenario | Expected |
@@ -67,7 +67,7 @@ regression suite `app.e2e.ts`.
 | T20 | The server saves an offline transaction, but the app is closed before the answer arrives; open it again | One row, the balance moves once, both requests carry the same id, the queue is empty |
 | T21 | Sign out while an offline transaction is being sent, and sending fails | Login page, no error, empty queue; the next user sends nothing |
 | T22 | Add online; the server saves it but the answer is lost; Save again | One transaction, and the balance moves once |
-| T24 | Swipe the compact cards; hold the second one | The list follows the swipe; the held wallet becomes the main one; no arrow to Wallets here |
+| T24 | Swipe the compact cards and rest the finger on the next one; lift it; hold the second one | Nothing changes under the finger; once lifted, the list follows; the held wallet becomes the main one; no arrow to Wallets here |
 | T25 | At 320px, a long wallet name with a balance of ₩999,999,999,999 | The name shortens, the balance is complete |
 | T26 | Scroll through two days with several rows | The day's header with its total stays at the top edge, no row shows through or beside it, and the next day's header replaces it |
 | T27 | Search, open a result, go back, close the search | The field, its text and the results are still there; closing brings the month back |

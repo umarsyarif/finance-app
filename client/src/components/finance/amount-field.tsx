@@ -1,5 +1,6 @@
 import { Label } from '../ui/label';
 import { editable, groupDigits, parsePasted, typedAmount } from '@/lib/amount';
+import { cn } from '@/lib/utils';
 
 const CURRENCY_SYMBOL: Record<string, string> = { KRW: '₩', IDR: 'Rp' };
 
@@ -49,7 +50,8 @@ export function AmountField({ id, label, currency, value, onChange, ref }: {
     <div>
       <Label htmlFor={id} className="text-xs text-muted-foreground">{label}</Label>
       <div className="mt-1 flex items-baseline gap-2">
-        <span className="text-2xl font-bold text-muted-foreground">{CURRENCY_SYMBOL[currency ?? ''] ?? ''}</span>
+        {/* Keeps its place until the wallet has loaded, or the amount would jump aside */}
+        <span className={cn('text-2xl font-bold text-muted-foreground', !currency && 'invisible')}>{CURRENCY_SYMBOL[currency ?? 'KRW'] ?? ''}</span>
         <input
           ref={ref}
           id={id}
