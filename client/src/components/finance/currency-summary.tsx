@@ -48,15 +48,15 @@ export function CurrencySummary({ currency, monthLabel, summary, expenses, incom
   return (
     <section className="space-y-3">
       <h2 className="px-1 text-[19px] font-bold">Summary</h2>
-      <div className="grid grid-cols-3 gap-3 rounded-[24px] bg-card p-5 shadow-resting">
+      <div className="space-y-3 rounded-[24px] bg-card p-5 shadow-resting">
         {[
           { label: 'Income', value: formatAmount(income, 'INCOME', currency), tone: 'text-income' },
           { label: 'Expense', value: formatAmount(expense, 'EXPENSE', currency), tone: 'text-expense' },
           { label: 'Net', value: formatAmount(summary?.balance ?? 0, null, currency), tone: '' },
         ].map((item) => (
-          <div key={item.label} className="min-w-0">
-            <p className="text-xs text-muted-foreground">{item.label}</p>
-            <p className={cn('truncate text-[15px] font-bold tabular-nums', item.tone)}>{item.value}</p>
+          <div key={item.label} className="flex flex-wrap justify-between gap-x-3 text-[15px]">
+            <p className="text-muted-foreground">{item.label}</p>
+            <p className={cn('ml-auto whitespace-nowrap font-bold tabular-nums', item.tone)}>{item.value}</p>
           </div>
         ))}
       </div>

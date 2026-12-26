@@ -3,7 +3,7 @@
  */
 
 /**
- * Formats a date string to display format: "2 Jan 2024 15:04"
+ * Formats a date string to display format: "2 Jan 2024, 15:04"
  * @param dateString - ISO date string
  * @returns Formatted date string
  */
@@ -13,13 +13,12 @@ export const formatDate = (dateString: string): string => {
     if (isNaN(date.getTime())) {
       return 'Invalid Date';
     }
-    return date.toLocaleDateString('en-ID', {
+    return date.toLocaleDateString('en-GB', {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
-      hour12: false,
     });
   } catch (error) {
     return 'Invalid Date';

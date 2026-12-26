@@ -7,12 +7,13 @@ export interface FilterOption<T extends string> {
 }
 
 // Pill filters with a count bubble; selected uses Lime Mist (DESIGN.md "Chips")
-export function FilterChips<T extends string>({ options, value, onChange, label, className }: {
+export function FilterChips<T extends string>({ options, value, onChange, label, className, onCard }: {
   options: FilterOption<T>[];
   value: T;
   onChange: (value: T) => void;
   label: string;
   className?: string;
+  onCard?: boolean; // they sit on a card, whose colour they would share
 }) {
   return (
     <div role="radiogroup" aria-label={label} className={cn('-mx-6 flex gap-2 overflow-x-auto px-6 pb-1', className)}>
@@ -28,7 +29,8 @@ export function FilterChips<T extends string>({ options, value, onChange, label,
             className={cn(
               'inline-flex h-11 shrink-0 items-center gap-2 rounded-full pl-4 text-[15px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
               option.count === undefined ? 'pr-4' : 'pr-1.5',
-              selected ? 'bg-lime-soft font-semibold text-foreground' : 'bg-card text-muted-foreground shadow-resting hover:text-foreground'
+              selected ? 'bg-lime-soft font-semibold text-foreground' : 'text-muted-foreground hover:text-foreground',
+              !selected && (onCard ? 'bg-muted' : 'bg-card shadow-resting')
             )}
           >
             {option.label}

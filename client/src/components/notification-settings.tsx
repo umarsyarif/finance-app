@@ -81,7 +81,7 @@ export function NotificationSettings() {
     <section id="notifications" aria-label="Notifications" className="scroll-mt-4 space-y-4 rounded-[24px] bg-card p-5 shadow-resting">
       <ToggleRow title="Push on this device">
         {push === 'on' && <Switch aria-label="Push on this device" checked onCheckedChange={disablePush} />}
-        {push === 'off' && <PillButton onClick={enablePush}>Enable push</PillButton>}
+        {push === 'off' && <PillButton onCard onClick={enablePush}>Enable push</PillButton>}
       </ToggleRow>
       {push === 'needs-install' && <p className="text-xs text-muted-foreground">Add to Home Screen to get push</p>}
       {push === 'denied' && <p className="text-xs text-muted-foreground">{BLOCKED}</p>}

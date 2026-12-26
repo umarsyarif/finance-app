@@ -30,6 +30,15 @@ describe('CurrencySummary', () => {
     expect(screen.getByText('Salary')).toBeInTheDocument();
   });
 
+  it('has a line each for income, expense and net, with the whole amount', () => {
+    render(<CurrencySummary currency="KRW" monthLabel="October 2026" summary={summary} expenses={[]} incomes={[]} />);
+    for (const [label, amount] of [['Income', '+₩3,000,000'], ['Expense', '-₩7,000'], ['Net', '₩2,993,000']]) {
+      expect(screen.getByText(label, { selector: 'p' }).parentElement).toHaveTextContent(`${label}${amount}`);
+      expect(screen.getByText(amount)).not.toHaveClass('truncate');
+      expect(screen.getByText(label, { selector: 'p' }).parentElement).toHaveClass('justify-between');
+    }
+  });
+
   it('shows the empty message for a month with nothing', () => {
     render(<CurrencySummary currency="KRW" monthLabel="September 2026" summary={{ ...summary, income: 0, expense: 0, balance: 0 }} expenses={[]} incomes={[]} />);
     expect(screen.getByText('No transactions in September 2026')).toBeInTheDocument();

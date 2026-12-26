@@ -130,7 +130,7 @@ export function WalletCards({ selectedWalletId, onSelect, onOpen, walletIds, mon
     return (
       <div className="space-y-4 rounded-[24px] bg-card p-6 text-center">
         <p className="text-expense">{error}</p>
-        <PillButton onClick={refetch}>Try again</PillButton>
+        <PillButton onCard onClick={refetch}>Try again</PillButton>
       </div>
     );
   }
@@ -138,7 +138,7 @@ export function WalletCards({ selectedWalletId, onSelect, onOpen, walletIds, mon
     return (
       <div className="space-y-4 rounded-[24px] bg-card p-6 text-center shadow-resting">
         <p className="text-muted-foreground">No wallets found. Create your first wallet to get started!</p>
-        <Link {...manage}><PillButton className="bg-muted">Add a wallet</PillButton></Link>
+        <Link {...manage}><PillButton onCard>Add a wallet</PillButton></Link>
       </div>
     );
   }

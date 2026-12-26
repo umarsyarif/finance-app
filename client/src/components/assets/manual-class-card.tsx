@@ -51,8 +51,8 @@ export function ManualClassCard({ assetClass, holding, currency, onChanged }: {
   const gain = holding?.gain ?? null;
   return (
     <section aria-label={ui.label} className="space-y-3 rounded-[24px] bg-card p-5 shadow-resting">
-      <div className="flex items-start justify-between gap-3">
-        <button type="button" onClick={openList} className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-ring">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <button type="button" onClick={openList} className="flex min-w-28 flex-1 items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-ring">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted" style={ui.color ? { color: ui.color } : undefined}><Icon className="size-5" /></span>
           <span className="min-w-0">
             <span className="block font-semibold">{ui.label}</span>
@@ -74,7 +74,7 @@ export function ManualClassCard({ assetClass, holding, currency, onChanged }: {
             )}
           </span>
         </button>
-        <PillButton onClick={() => setForm({ lot: null })}><Plus /> Add purchase</PillButton>
+        <PillButton onCard onClick={() => setForm({ lot: null })}><Plus /> Add purchase</PillButton>
       </div>
 
       <BottomSheet open={listOpen} onOpenChange={() => { setListOpen(false); setToDelete(null); }} title="Purchases">

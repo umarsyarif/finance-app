@@ -42,8 +42,8 @@ export function SyncedClassCard({ assetClass, holdings, status, currency, onChan
 
   return (
     <section aria-label={ui.label} className="space-y-3 rounded-[24px] bg-card p-5 shadow-resting">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-28 flex-1 items-center gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted"><Icon className="size-5" /></span>
           <div className="min-w-0">
             <p className="font-semibold">{ui.label} <span className="text-sm font-normal text-muted-foreground">· Binance</span></p>
@@ -59,7 +59,7 @@ export function SyncedClassCard({ assetClass, holdings, status, currency, onChan
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (
-          <PillButton onClick={() => setConnectOpen(true)}>Connect Binance</PillButton>
+          <PillButton onCard onClick={() => setConnectOpen(true)}>Connect Binance</PillButton>
         )}
       </div>
 

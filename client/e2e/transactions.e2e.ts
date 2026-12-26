@@ -29,7 +29,7 @@ test('T1 a row opens its page, which shows amount, description, category, wallet
   await expect(shown.getByRole('heading', { name: 'Lunch' })).toBeVisible();
   await expect(shown.getByText('Food', { exact: true })).toBeVisible();
   await expect(shown.getByText('Daily', { exact: true })).toBeVisible();
-  await expect(shown.getByText(/13[.:]00/)).toBeVisible();
+  await expect(shown.getByText(/13:00/)).toBeVisible();
 });
 
 test('T2 the page contains no placeholder text', async ({ page }) => {

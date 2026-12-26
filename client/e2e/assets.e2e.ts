@@ -1,4 +1,4 @@
-// Scenarios AS1–AS5 (see SCENARIOS.md). GET /api/assets and the Binance PUT are mocked: the real ones call the internet.
+// Scenarios AS1–AS6 (see SCENARIOS.md). GET /api/assets and the Binance PUT are mocked: the real ones call the internet.
 import { test, expect, signUp, seedWallet, gold, btc, portfolio, mockPortfolio } from './helpers';
 
 test('AS1 nav shows Assets; Profile opens Wallets & categories', async ({ page }) => {
@@ -106,4 +106,23 @@ test('AS5 connect sheet shows instructions and a rejected key clears the secret'
   await expect(sheet.getByRole('alert')).toHaveText('Use a read-only key: turn off trading, withdrawals and transfers');
   await expect(sheet.getByLabel('API secret')).toHaveValue('');
   await expect(sheet.getByLabel('API key')).toHaveValue('somekey');
+});
+
+test('AS6 on a small phone the card buttons do not cover the names', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await signUp(page, 'as6');
+  await mockPortfolio(page, { body: (c) => portfolio(c, []) });
+  await page.goto('/portfolio');
+  for (const [name, action] of [['Gold', 'Add purchase'], ['Crypto', 'Connect Binance']] as const) {
+    const button = page.getByRole('button', { name: action });
+    await expect(button).toBeVisible();
+    const covered = await page.locator('span, p').filter({ hasText: new RegExp(`^${name}`) }).last().evaluate((el, label) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const text = range.getBoundingClientRect();
+      const box = [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === label)!.getBoundingClientRect();
+      return text.left < box.right && box.left < text.right && text.top < box.bottom && box.top < text.bottom;
+    }, action);
+    expect(covered, name).toBe(false);
+  }
 });

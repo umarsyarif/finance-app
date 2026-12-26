@@ -101,6 +101,7 @@ regression suite `app.e2e.ts`.
 | H14 | Scroll Home to the end, pull down there, then open Transactions | Only the content scrolls, the tab bar stays; no refresh; Transactions starts at the top |
 | H15 | Home, previous month, while its numbers take long | A placeholder at once, never the numbers of the month before; then the chosen month's |
 | H16 | Latest fails to load; "Try again" | The message instead of "No transactions yet"; then the rows |
+| H17 | Twelve-digit amounts on a 320px wide phone | Income, Expense and Net are complete, each on one line inside the card |
 
 ## Profile (`profile.e2e.ts`)
 | ID | Scenario | Expected |
@@ -156,6 +157,7 @@ regression suite `app.e2e.ts`.
 | AS3 | Portfolio with Gold and BTC | The crypto card lists BTC with its value; the legend shows "Gold" and "BTC" with percentages |
 | AS4 | Toggle KRW → IDR | The portfolio is requested with `currency=IDR`; the total shows `Rp` |
 | AS5 | Connect sheet, PUT answers 400 (not read-only) | Instructions show "Enable Reading" and the IP; the error shows inline; the secret field is cleared |
+| AS6 | Assets on a 320px wide phone | "Add purchase" and "Connect Binance" do not cover "Gold" and "Crypto" |
 
 ## Notifications (`notifications.e2e.ts`)
 `GET /api/notifications` and `POST /api/notifications/read` are mocked with `page.route`; bills and settings are real. The e2e backend runs with empty VAPID keys, so no push is ever sent.

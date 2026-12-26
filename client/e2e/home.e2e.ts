@@ -1,4 +1,4 @@
-// Scenarios H1–H16 (see SCENARIOS.md)
+// Scenarios H1–H17 (see SCENARIOS.md)
 import { type Page } from '@playwright/test';
 import { test, expect, api, signUp, seedWallet, seedCategory, seedTx, thisMonth, prevMonth, card, row, openAddSheet, fillTransaction, saveButton, pullDown } from './helpers';
 
@@ -252,4 +252,26 @@ test('H16 when Latest could not load it says so, and "Try again" loads it', asyn
   await latest(page).getByRole('button', { name: 'Try again' }).click();
   await expect(row(page, 'lunch')).toBeVisible();
   await expect(latest(page).getByRole('button', { name: 'Try again' })).toHaveCount(0);
+});
+
+test('H17 twelve-digit amounts are complete on a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await signUp(page, 'h17');
+  const wallet = await seedWallet(page, 'IDR', 0, 'Rupiah');
+  await seedTx(page, wallet, await seedCategory(page, 'INCOME', 'Sale'), 'house', thisMonth(1), 1);
+  await seedTx(page, wallet, await seedCategory(page, 'EXPENSE', 'House'), 'house', thisMonth(1, 13), 999_999_999_999);
+  await page.goto('/');
+  const card = summary(page).locator('div').first();
+  await expect(card).toContainText('Net');
+  // The placeholder has the same height, or the page would jump when the numbers arrive
+  expect((await card.boundingBox())!.height).toBeCloseTo(40 + 3 * 22.5 + 2 * 12, 0);
+  for (const [label, amount] of [['Income', /^\+Rp\s1$/], ['Expense', /^-Rp\s999,999,999,999$/], ['Net', /^-Rp\s999,999,999,998$/]] as const) {
+    const line = card.locator('div', { hasText: label });
+    const value = line.locator('p').last();
+    await expect(value).toHaveText(amount);
+    expect(await value.evaluate((el) => el.scrollWidth <= el.clientWidth && el.getClientRects().length === 1 && el.clientHeight < 30)).toBe(true);
+    const [outer, inner] = [(await card.boundingBox())!, (await value.boundingBox())!];
+    expect(inner.x).toBeGreaterThan(outer.x + 20);
+    expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width - 19);
+  }
 });

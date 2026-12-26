@@ -1,6 +1,6 @@
 import { test as base, expect, type Page, type Request } from '@playwright/test';
 
-export const API = `http://localhost:${process.env.E2E_API_PORT ?? 8010}`;
+export const API = 'http://localhost:8010';
 export const PASSWORD = 'password123';
 let ipSeed = 0;
 

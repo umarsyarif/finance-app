@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatAmount, walletCaption } from '@/lib/format-utils';
+import { formatAmount, formatDate, walletCaption } from '@/lib/format-utils';
 import { typeCounts, type Transaction } from '@/components/finance/transactions-list';
 
 describe('formatAmount', () => {
@@ -33,5 +33,12 @@ describe('walletCaption', () => {
   it('shows only the currency without a description', () => {
     expect(walletCaption({ description: null, currency: 'IDR' })).toBe('IDR');
     expect(walletCaption({ currency: 'KRW' })).toBe('KRW');
+  });
+});
+
+describe('formatDate', () => {
+  it('writes the time with a colon, as everywhere else', () => {
+    expect(formatDate('2026-12-25T01:12:00')).toBe('25 Dec 2026, 01:12');
+    expect(formatDate('2026-12-25T00:05:00')).toBe('25 Dec 2026, 00:05');
   });
 });

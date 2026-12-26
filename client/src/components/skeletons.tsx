@@ -86,13 +86,13 @@ export function TotalSkeleton() {
   );
 }
 
-/** Three label/value columns, like the month Summary */
+/** Three lines of a label and an amount, like the month Summary */
 export function SummarySkeleton() {
   return (
     <div className="space-y-3">
       <Bone className="ml-1 h-5 w-24" />
-      <div className={cn(card, 'grid grid-cols-3 gap-3 p-5')}>
-        {[0, 1, 2].map((i) => <div key={i} className="space-y-2"><Bone className="h-3 w-12" /><Bone className="h-4 w-20" /></div>)}
+      <div className={cn(card, 'space-y-3 p-5')}>
+        {[0, 1, 2].map((i) => <div key={i} className="flex h-[22.5px] items-center justify-between"><Bone className="h-3.5 w-16" /><Bone className="h-4 w-24" /></div>)}
       </div>
     </div>
   );

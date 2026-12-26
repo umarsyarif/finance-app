@@ -38,13 +38,14 @@ export function PushedBar({ action }: { action?: React.ReactNode }) {
   )
 }
 
-// Surface pill used for page-level actions and selectors
-export function PillButton({ className, ...props }: React.ComponentProps<'button'>) {
+// Surface pill used for page-level actions and selectors. onCard: it sits on a card, whose colour it would share
+export function PillButton({ className, onCard, ...props }: React.ComponentProps<'button'> & { onCard?: boolean }) {
   return (
     <button
       type="button"
       className={cn(
-        "inline-flex h-11 items-center gap-2 rounded-full bg-card px-[18px] text-[15px] font-semibold shadow-resting transition-colors hover:bg-muted disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&_svg]:size-[18px]",
+        "inline-flex h-11 items-center gap-2 rounded-full px-[18px] text-[15px] font-semibold transition-colors disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&_svg]:size-[18px]",
+        onCard ? "bg-muted hover:bg-border" : "bg-card shadow-resting hover:bg-muted",
         className
       )}
       {...props}

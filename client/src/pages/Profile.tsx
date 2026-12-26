@@ -149,7 +149,7 @@ export default function Profile() {
               {memberSince && <p className="text-xs text-muted-foreground">Member since {memberSince}</p>}
             </div>
           </div>
-          <PillButton className="w-full justify-center" onClick={() => { setProfileData({ name: user?.name ?? '', email: user?.email ?? '' }); setSheet('profile'); }}><Pencil /> Edit profile</PillButton>
+          <PillButton onCard className="w-full justify-center" onClick={() => { setProfileData({ name: user?.name ?? '', email: user?.email ?? '' }); setSheet('profile'); }}><Pencil /> Edit profile</PillButton>
           {user?.avatarUpdatedAt && <button type="button" onClick={removePhoto} className="mx-auto flex items-center gap-1.5 text-sm text-muted-foreground"><Trash2 className="size-4" /> Remove photo</button>}
         </section>
 
@@ -168,7 +168,7 @@ export default function Profile() {
         <SectionLabel>Preferences</SectionLabel>
         <section aria-label="Preferences" className="space-y-3 rounded-[24px] bg-card p-5 shadow-resting">
           <p className="text-[15px] font-semibold">Appearance</p>
-          <FilterChips label="Theme" value={theme} onChange={setTheme}
+          <FilterChips onCard label="Theme" value={theme} onChange={setTheme}
             options={(['light', 'dark', 'system'] as const).map((value) => ({ value, label: themeLabel[value] }))} />
         </section>
 

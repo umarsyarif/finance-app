@@ -89,13 +89,13 @@ export function ApiTokenSettings() {
           <Button type="button" variant="secondary" className="h-11 rounded-full" onClick={initialLoad}>Retry</Button>
         </div>
       ) : (
-      <p className="text-sm">
+      <div className="text-sm">
         {!status ? <Loading label="Loading token status"><Bone className="h-3.5 w-48" /></Loading> : !status.exists ? 'No token yet' : (
           <>
             Created {formatDateTime(status.createdAt!)} · {status.lastUsedAt ? `last used ${formatDateTime(status.lastUsedAt)}` : 'not used yet'}
           </>
         )}
-      </p>
+      </div>
       )}
 
       {newToken && (
