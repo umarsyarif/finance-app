@@ -85,7 +85,7 @@ test('A8 visiting /login while signed in goes to the dashboard', async ({ page }
   await expect(page).toHaveURL(/\/$/);
 });
 
-test('A9 log out from the header menu', async ({ page }) => {
+test('A9 sign out from Profile', async ({ page }) => {
   await signUp(page, 'a9');
   await page.goto('/');
   await logOutViaUi(page);

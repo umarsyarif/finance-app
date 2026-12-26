@@ -11,6 +11,7 @@ regression suite `app.e2e.ts`.
 ## Auth (`auth.e2e.ts`)
 | ID | Scenario | Expected |
 |---|---|---|
+| A0 | Open /register directly | The sign-up form |
 | A1 | Register through the form | Lands on dashboard, signed in, empty-wallet prompt shown |
 | A2 | Register with mismatched passwords | Error shown, stays on register |
 | A3 | Register with a password under 8 chars | Error shown, stays on register |
@@ -19,7 +20,7 @@ regression suite `app.e2e.ts`.
 | A6 | Login, then reload | Still signed in |
 | A7 | Visit a protected page signed out | Redirected to /login |
 | A8 | Visit /login while signed in | Sent to the dashboard, not a 404 |
-| A9 | Log out from the header menu | Back on /login; protected pages redirect again |
+| A9 | Sign out from Profile | Back on /login; protected pages redirect again |
 | A10 | The avatar on Profile shows the user's initials | Initials of the registered name |
 
 ## Dashboard (`dashboard.e2e.ts`)

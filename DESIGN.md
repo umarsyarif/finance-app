@@ -135,7 +135,7 @@ The visual language is borrowed from a modern mobile task app: off-white canvas,
 
 This system rejects the **generic SaaS dashboard** (gray sidebars, rows of identical stat cards, gradient accents, dense admin tables) and anything **childish or gamified** (cartoon icons, confetti, badges, streaks). It is a calm personal tool, not a product demo and not a game.
 
-Layout is a single phone column with a 24px gutter, content max width 480px centered on larger screens, and a fixed bottom navigation. Vertical rhythm alternates tight groups (12px inside a card) with clear separations (24 to 32px between sections), so screens read as a few tidy compartments rather than one long list. Motion is responsive, not choreographed: 150 to 250ms state transitions with an ease-out-quart curve; sheets slide up; nothing bounces; everything collapses to an opacity fade under `prefers-reduced-motion`.
+Layout is a single phone column with a 24px gutter, content max width 480px centered on larger screens, and a fixed bottom navigation. Vertical rhythm alternates tight groups (12px inside a card) with clear separations (24 to 32px between sections), so screens read as a few tidy compartments rather than one long list. Motion is responsive, not choreographed: pages and sheets move the way they do on iOS, other state changes are short, nothing bounces (see Motion and touch feedback).
 
 **Key Characteristics:**
 - Soft compartments: near-white cards (24px radius) on a tinted canvas, no heavy borders.
@@ -212,14 +212,14 @@ Near-flat, tonal layering. Depth comes from Surface sitting on Canvas, not from 
 - **Shape:** fully rounded pills (`rounded.pill`).
 - **Primary:** Ink fill, Surface text, 52px tall, full width in forms and sheets ("Add expense", "Sign in"). One per screen or sheet.
 - **Pill (secondary):** Surface fill, Ink text, 44px tall, optional 18px leading icon. Used for page-level actions next to the title ("Add", "This month").
-- **Icon button:** 44px Surface circle with an Ink icon (theme toggle, back, edit). The "open" affordance on cards uses a 36px Sunken Surface circle with an arrow-up-right icon.
+- **Icon button:** 44px Surface circle with an Ink icon (notification bell, mark all read). The "open" affordance on cards uses a 36px Sunken Surface circle with an arrow-up-right icon and a 44px touch target.
 - **Destructive:** Surface pill with Expense Coral text; confirm step uses an Expense Coral fill with Surface text.
-- **Hover / Press / Focus:** press darkens fill one step (Surface → Sunken Surface, Ink → 85% Ink) over 150ms; focus shows a 2px Ink ring with 2px offset (Ink-dark ring in dark theme). Lime is never the focus color (too low contrast).
+- **Hover / Press / Focus:** press shrinks (see Motion and touch feedback); focus shows a 2px Ink ring with 2px offset (Ink-dark ring in dark theme). Lime is never the focus color (too low contrast).
 
 ### Chips (filters and segmented controls)
 - **Style:** 44px pill, Surface fill, Muted Ink text. A leading 32px Sunken Surface circle holds the count in Ink label weight 600 ("5 All", "3 Income").
 - **Selected:** Lime Mist fill, Ink text weight 600, count circle turns Surface. No checkmark needed.
-- **Use:** transaction type filters (All / Income / Expense), the Wallets vs Categories switch, theme choice in Settings. Rows of chips scroll horizontally, never wrap.
+- **Use:** transaction type filters (All / Income / Expense), the Wallets vs Categories switch, theme choice in Profile. Rows of chips scroll horizontally, never wrap.
 
 ### Cards / Containers
 - **Corner style:** 24px (`rounded.card`); sheets 28px top corners.
@@ -233,7 +233,7 @@ Near-flat, tonal layering. Depth comes from Surface sitting on Canvas, not from 
 The reference's project card, translated. Top row: 48px icon tile tinted with the wallet's own color at low opacity (wallet icon in that color, darkened for contrast), wallet name in Title, meta line in Label Muted Ink ("12 transactions · KRW"), and the 36px open circle on the right. Below: the balance in Headline (tabular, signed only if negative). Bottom: an 8px progress track (Sunken Surface) with a Fresh Lime fill showing this month's spending as a share of this month's income, a caption "62% of income spent" in Label Muted Ink, and income / expense amounts on the right in Label with sign and meaning color. Over 100% the fill switches to Expense Coral and the caption says so in words.
 
 ### Transaction Row
-48px icon tile (category initial or icon on Sunken Surface), description in Body 600, meta in Label Muted Ink ("Food · 3 Oct, 13.00"), amount right-aligned in Body 700 tabular with sign and meaning color. Whole row is a 64px+ tap target that opens the details sheet.
+48px icon tile (category initial or icon on Sunken Surface), title in Body 600 (the category name when there is none; the note never shows in rows), meta in Label Muted Ink ("Food · 3 Oct, 13:00"), amount right-aligned in Body 700 tabular with sign and meaning color. Whole row is a 64px+ tap target that opens the transaction page.
 
 ### Inputs / Fields
 - **Style:** 52px tall, Surface fill, 20px radius, no border on Canvas; 1px Hairline border when placed on a Surface card. Leading 18px Muted Ink icon for search.
@@ -243,25 +243,37 @@ The reference's project card, translated. Top row: 48px icon tile tinted with th
 - **Disabled:** 50% opacity, no pointer.
 
 ### Navigation
-- **Top bar (per screen):** left, a 44px avatar circle (initials on Lime Mist) and two lines: "Good morning" in Label Muted Ink, the user's name in Title. Right: icon buttons (theme toggle). Below it, the Display page title with an optional Pill action on the right.
-- **Bottom bar:** Surface, 28px top corners, floating bar shadow, safe-area padding. Five slots: Home, Transactions, **Add** (center), Stats, Wallets. Tabs are 24px icons over a Label caption; inactive in Muted Ink, active in Ink weight 600 with a 4px Fresh Lime dot beneath.
+- **Top of a tab page:** no header bar. The Display title (with its small muted label above) and, on the right, an optional action; on Home that is the notification bell with a lime unread dot.
+- **Top of a pushed page:** "Back" with a chevron on the left, an optional action on the right ("Edit"), sticky while the page scrolls. Pushed pages (transaction, Wallets, Bills, Notifications) cover the bottom bar.
+- **Bottom bar:** Surface, 28px top corners, floating bar shadow, safe-area padding. Five slots: Home, Transactions, **Add** (center), Assets, Profile. Tabs are 24px icons over a Label caption; inactive in Muted Ink, active in Ink weight 600 with a 4px Fresh Lime dot beneath.
 - **Center Add button (signature):** 60px Ink circle with a Surface "+" icon, raised 20px above the bar with the raised-action shadow. Always opens the Add Transaction sheet; it is never a tab and never shows an active state. In dark theme it becomes an Ink-dark (off-white) circle with an Ink icon.
 
 ### Sheets and Dialogs
-Bottom sheets for create/edit flows (28px top radius, 4px × 36px Sunken Surface handle, 24px padding). Centered dialogs only for destructive confirmation, with the destructive choice on the right.
+Bottom sheets for create/edit flows: 28px top corners, a 4px × 36px handle, the title, a 44px close button, 24px side padding, at most 92% of the viewport. Centered dialogs only for destructive confirmation and "Discard changes?", with the destructive choice on the right.
+
+- The sheet follows the finger 1:1 by its header, or by its content when that is scrolled to the top and the finger moves down. Pulling above fully open resists; the backdrop fades with the sheet's position.
+- On release, where the finger's speed was taking it decides: past half closes, otherwise it settles open. A critically damped spring continues at that speed, so it never bounces, and it can be caught while moving.
+- X, a tap outside, Escape and Back (button or edge swipe) close it and stay on the page.
+- Add and Edit transaction ask "Discard changes?" once something was changed or a photo filled the form, and ignore every close while saving.
+
+### Motion and touch feedback
+- **Tabs:** 150ms crossfade; the bottom bar stays still.
+- **Pushed pages:** slide in from the right over the page they came from, which shifts 25% left and dims; Back plays the reverse. 350ms, `cubic-bezier(0.32, 0.72, 0, 1)`. The page underneath stays as it was (scroll, month, filters).
+- **Only navigation started in the app animates.** The iOS edge swipe and browser Back/Forward bring their own animation or none. Browsers without page transitions change page instantly.
+- **Press:** buttons, links, pills, chips and tappable cards shrink to 97% (`scale`, 100ms). Rows darken to Sunken Surface instead (`data-press="row"`). `data-press="card"` with `data-press-area` presses a card that holds its own buttons; `data-press="none"` for links in running text. The browser's tap highlight is off.
+- **Reduced motion:** page changes are 120ms fades, sheets arrive instantly (dragging still follows the finger), press dims instead of shrinking.
 
 ### Screen map
-How each existing screen adopts the system. Items marked *(new)* are presentation additions on top of existing data, not new backend features.
+How each existing screen adopts the system.
 
-- **Dashboard (Home):** top bar; Display title "This month" with a Pill showing the month. Wallet cards in a horizontal snap-scroll row (one card plus a 24px peek of the next), replacing arrows and letter chips; long-press a card to set it as main (a small Lime Mist "Main" tag on the card). Below: filter chips All / Income / Expense with counts *(new)*, then one card of the five most recent Transaction Rows and a "See all" Pill.
-- **Transactions:** top bar; Display "Transactions"; month switcher as a Pill with chevrons; search field *(new, client-side over the loaded month)*; filter chips All / Income / Expense with counts *(new)*; rows grouped by day, each day a Label header ("Thu, 3 Oct") over one card of rows; "Load more" as a full-width Pill at the end.
-- **Add / Edit transaction (sheet):** opened by the center Add button or a row. Segmented chips Expense / Income at top, the Display-size amount input, description field, category as a horizontally scrolling chip row with a "+ New" chip, wallet and date as Pill selectors, Primary button at the bottom.
-- **Transaction details (sheet):** amount in Headline with sign, description in Title, then label/value rows (Category, Wallet, Date) in one card; Edit as Pill, Delete as destructive Pill.
-- **Stats:** Display "Stats"; month Pill and wallet Pill as filters. A single summary card with three columns (Income, Expense, Net) in Title tabular with signs: one card, not three stat cards. Category breakdown as Transaction-Row-style rows each with an 8px bar (Fresh Lime fill, share of total expense) instead of a pie. Trend chart in one card: bars in Income Teal and Expense Coral, Hairline gridlines, Label axis text, no legend box (series named in the card's meta line).
-- **Wallets & Categories:** Display "Wallets"; Pill "Add". Segmented chips "Wallets n" / "Categories n". Wallets: stacked Wallet Cards. Categories: one card of rows (color tile, name, type as a Label tag, open circle).
-- **Settings:** Display "Settings"; grouped cards of rows (Profile, Password, Appearance, Security), each row with a trailing chevron opening a sheet. Theme choice as three chips Light / Dark / System.
-- **Auth (Login / Register):** no bottom bar. Canvas background, app mark, Display "Welcome back" / "Create account", fields stacked with 12px gaps, Primary button full width, secondary link in Body Muted Ink.
-- **Empty states:** one short sentence in Body Muted Ink plus the single Pill that fixes it ("Add your first wallet"). No illustrations.
+- **Home:** title "Home" with the notification bell. Currency chips (only with two currencies), Total card, wallet cards in a horizontal snap-scroll row (one card plus a peek of the next; long-press sets main, shown by a small Lime Mist "Main" tag), "Latest" with five Transaction Rows and "See all transactions", then the month switcher, the Summary (Income, Expense, Net in one card; category bars below) and the year chart.
+- **Transactions:** wallet cards; month switcher; search field (title, note, category); filter chips All / Income / Expense with counts; rows grouped by day, each day a Label header ("Thu, 3 Oct") with its count over one card of rows; "Load more" as a full-width Pill at the end.
+- **Transaction page:** tile, signed amount in Headline, title, one card of label/value rows (Type, Category, Wallet, Date; a transfer shows From and To with both amounts), a Note card only when there is a note, then "Delete transaction" ("Delete transfer") as a destructive Pill. "Edit" in the top bar opens the sheet over the page.
+- **Add / Edit transaction (sheet):** type chips (Add also has Transfer and a scan button), Display-size amount, "Title", category chips scrolling horizontally with "+ New", wallet and date selectors, "Add note" (opens the note field; already open when there is a note), Primary button.
+- **Wallets & Categories:** title "Wallets"; Pill "Add wallet" / "Add category"; segmented chips "Wallets n" / "Categories n". Wallets: stacked cards. Categories: one card of rows (icon tile, name, type, edit and delete).
+- **Profile:** profile card, counts, then grouped cards (Money, Appearance with Light / Dark / System chips, Notifications, Security) and "Sign out".
+- **Auth (Login / Register):** no bottom bar. Canvas background, app mark, Display title, fields stacked, Primary button full width, secondary link in Body Muted Ink.
+- **Empty states:** one short sentence in Body Muted Ink plus the single Pill that fixes it ("Add a wallet"). No illustrations.
 
 ## 6. Do's and Don'ts
 

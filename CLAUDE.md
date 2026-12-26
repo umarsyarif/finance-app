@@ -44,11 +44,12 @@ cd backend && npx jest tests/auth.spec.ts
 cd client
 npm run dev         # Vite dev server (http://localhost:5173)
 npm run build       # tsc + vite build
+npx tsc -b          # type check (`tsc --noEmit` checks no files here)
 npm run lint        # ESLint
 npm run test        # Vitest (watch)
 npm run test:run    # Vitest (single run, CI)
 npm run test:ui     # Vitest browser UI
-npm run test:e2e    # Playwright (e2e/*.e2e.ts): real browser + own backend on :8010 / Vite on :5180; needs `make infra`
+npm run test:e2e    # Playwright (e2e/*.e2e.ts): real browser + own backend on :8010 / Vite on :5180 (`E2E_WEB_PORT` moves it, `E2E_CHANNEL=chrome` uses the installed Chrome); needs `make infra`
 ```
 
 Run a single frontend test file:
@@ -85,23 +86,27 @@ Layered Express app following the pattern: **Routes → Controllers → Services
 ### Frontend (`client/src/`)
 
 - `main.tsx` → `App.tsx` wraps providers (`ThemeProvider`, `AuthProvider`) → `Router.tsx` sets up routes
-- `Router.tsx` — protected routes nested under `<ProtectedRoutes>` which checks `useAuth().user`; auth pages (`/login`, `/register`) shown only when unauthenticated
+- `Router.tsx` — protected routes nested under `<ProtectedRoutes>` which checks `useAuth().user`; auth pages (`/login`, `/register`) shown only when unauthenticated. Two route sets go to `AppLayout`: tab pages (`/`, `/transactions`, `/portfolio`, `/profile`) and pushed pages (`/transactions/:id`, `/wallets`, `/bills`, `/notifications`)
+- Pushed pages cover the tab page, which stays mounted underneath (its location travels as `background` in history state). Inside the shell navigate only with `useAppNavigate` (`go`, `back`, `linkTo`), never `useNavigate` or a plain `<Link>`. A new pushed page needs a route, an entry in `parentOf` and an h1 with id `PUSHED_TITLE` (both in `hooks/use-app-navigate.ts`), and `PushedBar`
+- `lib/page-transition.ts` — View Transitions for navigation started in the app only (`popstate` never animates); clicks are swallowed for 300ms after a new page (double tap). Animation CSS is in `index.css`: check changed animation/transition values in `npm run build` output (the production build once compiled a shorthand to `none`)
 - `contexts/auth.context.tsx` — single source of auth state; handles login, register and logout (always the 30-day session; no inactivity logout; the Face ID lock lives in `contexts/app-lock.tsx`)
 - `lib/axios.ts` — Axios instance with `VITE_API_URL` base URL and `withCredentials`; response interceptor auto-refreshes on 401/403 and redirects to `/login` on refresh failure
-- `hooks/` — custom hooks manage all data fetching (useState + useEffect pattern, no React Query). Each hook exposes `{ data, loading, error, refetch }`. Offline caching is handled inside `useTransactions`/`useStats` via `useOffline`, keyed per query (cleared on logout); transactions created offline are queued (`queuePendingChange`) and replayed on reconnect.
+- `hooks/` — custom hooks manage all data fetching (useState + useEffect pattern, no React Query). Each hook exposes `{ data, loading, error, refetch }`. Offline caching is handled inside `useTransactions`/`useStats` via `useOffline`, keyed per query (cleared on logout); transactions created offline are queued (`queuePendingChange`) and replayed on reconnect. A refetch updates rows in place (skeleton only when the query changes).
 - `services/biometric.service.ts` — WebAuthn credential creation/assertion (client-side only, no server verification). Credentials stored in `localStorage`. Used by the app lock only: a local check that never signs anyone in.
 - `services/secure-storage.service.ts` — prefixed localStorage/sessionStorage wrapper for client-side flags (preferences); no tokens are stored client-side
-- `components/app-layout.tsx` — app shell: bottom nav (Home, Transactions, center **+**, Assets, Profile; the greeting header renders only on Home) and the global Add Transaction sheet. Pages read shared state via `useAppShell()`: `selectedWalletId` (Transactions' wallet; persisted) and `selectedCurrency` (Home's KRW/IDR; persisted), both resolved with `lib/selection.ts`, plus `dataVersion`, bumped after the sheet saves so pages refetch. Home is a per-currency overview (total, wallet cards, latest 5, month Summary, year chart); Transactions is a per-wallet ledger; `/stats` redirects to Home
-- `components/finance/` — domain components (wallet cards, transaction rows/list, filter chips, month switcher, transaction/wallet/category forms, details sheet)
+- `components/app-layout.tsx` — app shell: bottom nav (Home, Transactions, center **+**, Assets, Profile; no header) and the global Add Transaction sheet. The shell's `data-testid="app-scroll"` element scrolls (a pushed page has its own), not the document. Pages read shared state via the `useAppShell()` context: `selectedWalletId` (Transactions' wallet; persisted) and `selectedCurrency` (Home's KRW/IDR; persisted), both resolved with `lib/selection.ts`, plus `dataVersion`; call `notifyDataChanged()` after any save so every mounted page refetches, the covered one too. Home is a per-currency overview (title and notification bell, total, wallet cards, latest 5, month Summary, year chart); Transactions is a per-wallet ledger; `/stats` redirects to Home
+- `components/bottom-sheet.tsx` — every form sheet is `BottomSheet` (motion in `lib/sheet-motion.ts` + `lib/spring.ts`): draggable, with its own history entry (`lib/sheet-history.ts`) so Back closes it. `dirty` asks "Discard changes?" on any close by the user; `saving` ignores closes. All Radix overlays must share one copy of `@radix-ui/react-dismissable-layer` (`npm ls`): two copies left the app untappable
+- `pages/TransactionDetail.tsx` + `hooks/use-transaction.ts` — `/transactions/:id` shows the tapped row at once, then the server's version. A save shows from its response (no refetch needed); `savedRows`/`deletedIds` in `use-transactions.ts` keep lists and reloads from showing stale or deleted rows
+- `components/finance/` — domain components (wallet cards, transaction rows/list, filter chips, month switcher, transaction/wallet/category forms)
 - `/notifications` (bell on Home), `/bills` (Profile → Bills), notification settings in Profile; `public/push-sw.js` is imported into the generated service worker; deep links `/?add=new|bill:<id>`, `/transactions?wallet=<id>`, `/?month=<yyyy-mm>`
 - Visual design follows `DESIGN.md` (tokens in `src/index.css`: canvas/surface/ink, `lime`, `income`, `expense`; Plus Jakarta Sans). Reference mockups live in `docs/design/stitch/`
-- `components/ui/` — shadcn/ui component library files (do not hand-edit; use `npx shadcn@latest add <component>` to add new ones)
+- `components/ui/` — shadcn/ui component library files (do not hand-edit, except the project's own `confirmation-modal` and `datetime-picker`; use `npx shadcn@latest add <component>` to add new ones)
 - `config/app.ts` — app-wide config
 
 ### Data Model (Prisma)
 - `User` → has many `Wallet`s and `Category`s
 - `Wallet` → has `balance`, `currency` (KRW or IDR), `isMain` (exactly one main wallet per currency, kept by `normalizeMainWallets` in `wallet.service.ts` after every create/update/delete/set-main), `displayOrder`, optional `icon` and `description` (≤60 chars, shown on wallet cards as "<description> · KRW"); holds many `Transaction`s
-- `Transaction` → belongs to one `Wallet` and one `Category`; has `amount`, `date`, `description`
+- `Transaction` → belongs to one `Wallet` and one `Category`; has `amount`, `date`, `description` (the title shown in the app; the name stays for older clients and rollbacks) and an optional `note` (≤1000, separate). An edit sends `note` only when the user changed it, so a stale screen cannot erase it
 - `Category` → `userId` is nullable (null = global/default category); has `type: INCOME | EXPENSE`; optional `icon` (a Lucide name from the curated list in `client/src/components/finance/category-icon.tsx`; the server only checks the kebab-case format; no icon → first letter)
 - `UserAvatar` → the profile photo (bytes, ≤200 KB), kept out of `users` because `deserializeUser` loads that row on every request; `User.avatarUpdatedAt` versions `/api/users/me/avatar`
 - `Transfer` → links exactly two `Transaction` rows (out on the source wallet, in on the destination) via `transferId`; they use the hidden global categories `transfer-out`/`transfer-in` (`isTransfer`), are edited only through `/api/transfers`, and are excluded from stats
