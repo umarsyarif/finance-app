@@ -507,6 +507,114 @@ describe('while it saves', () => {
   });
 });
 
+// A notification's link. The iPhone skips an entry that was added without a tap, and with it the page below.
+describe('opened without a tap', () => {
+  let active: boolean;
+  beforeEach(() => {
+    reduced = true;
+    active = false;
+    Object.defineProperty(navigator, 'userActivation', { configurable: true, get: () => ({ isActive: active }) });
+  });
+  afterEach(() => { delete (navigator as { userActivation?: unknown }).userActivation; });
+  const press = (type: 'pointerUp' | 'click' | 'keyDown', activates = true) => { active = activates; fireEvent[type](screen.getByLabelText('one field')); };
+  const opened = async (dirty: string[] = []) => {
+    const { length } = window.history;
+    show(['one'], ['one', 'two'], dirty);
+    await settledOpen();
+    expect(sheetId()).toBeUndefined();
+    expect(window.history.length).toBe(length);
+    return length;
+  };
+  const question = () => screen.queryByRole('alertdialog', { name: 'Discard changes?' });
+
+  it.each(['pointerUp', 'click', 'keyDown'] as const)('it gets its entry at the first %s, once; then Back asks', async (type) => {
+    const length = await opened(['one']);
+    press(type);
+    const id = sheetId();
+    expect(id).toBeDefined();
+    expect(window.history.length).toBe(length + 1);
+    press('pointerUp');
+    press('click');
+    expect(sheetId()).toBe(id);
+    expect(window.history.length).toBe(length + 1);
+    await backAndStay();
+    expect(question()).toBeVisible();
+    expect(window.location.pathname).toBe('/page');
+  });
+
+  it('a press that the browser does not count as a tap (Escape) adds none', async () => {
+    const length = await opened();
+    press('keyDown', false);
+    expect(sheetId()).toBeUndefined();
+    expect(window.history.length).toBe(length);
+  });
+
+  it.each([
+    ['X', () => fireEvent.click(screen.getByRole('button', { name: 'Close' }))],
+    ['Escape', () => fireEvent.keyDown(document.activeElement!, { key: 'Escape' })],
+    ['the parent', () => act(() => setOpen.one(false))],
+  ])('closed by %s first, it never gets one: the next Back leaves the page', async (_, close) => {
+    const length = await opened();
+    close();
+    await gone();
+    active = true;
+    fireEvent.pointerUp(document.body);
+    fireEvent.click(document.body);
+    expect(sheetId()).toBeUndefined();
+    expect(window.history.length).toBe(length);
+    await browserBack();
+    expect(window.location.pathname).toBe('/below');
+  });
+
+  it('Back before any tap leaves the page, and the sheet goes with it', async () => {
+    await opened();
+    await browserBack();
+    expect(window.location.pathname).toBe('/below');
+    expect(dialog()).toBeNull();
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('navigating inside the app closes it, and leaves no entry behind', async () => {
+    await opened();
+    act(() => nav.go('/profile'));
+    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/profile'));
+    expect(dialog()).toBeNull();
+    active = true;
+    fireEvent.pointerUp(document.body);
+    expect(sheetId()).toBeUndefined();
+    await browserBack();
+    expect(window.location.pathname).toBe('/page');
+  });
+
+  it('a sheet that a tap opens over it comes second', async () => {
+    await opened();
+    active = true;
+    fireEvent.pointerUp(screen.getByText('open two'));
+    fireEvent.click(screen.getByText('open two'));
+    await settledOpen('two');
+    await browserBack();
+    expect(dialog('two')).toBeNull();
+    expect(dialog()).not.toBeNull();
+    await browserBack();
+    expect(dialog()).toBeNull();
+    expect(window.location.pathname).toBe('/page');
+  });
+
+  it('opened while another sheet steps back, it stays when that step lands', async () => {
+    active = true;
+    show(['two'], ['one', 'two']);
+    await settledOpen('two');
+    active = false;
+    act(() => { setOpen.one(true); setOpen.two(false); });
+    await gone('two');
+    await waitFor(() => expect(sheetId()).toBeUndefined());
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(dialog()).not.toBeNull();
+    press('pointerUp');
+    expect(sheetId()).toBeDefined();
+  });
+});
+
 it('a reload with a sheet open drops its history entry', async () => {
   window.history.pushState({ sheet: 'from before' }, '');
   vi.resetModules();

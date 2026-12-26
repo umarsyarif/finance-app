@@ -12,12 +12,14 @@ type Entry = {
   url?: string;
 };
 const open: Entry[] = []; // bottom to top
+const untouched: Entry[] = []; // sheets that opened without a tap: no entry yet, see openSheetEntry
 const waiting: (() => void)[] = [];
 let stepping: number | undefined; // timer; set while a step of ours is on its way
 let returning: Entry | undefined; // the sheet that stays open after Back, while we step forward to its entry
 let count = 0;
 
 export const currentSheet = (): string | undefined => window.history.state?.sheet;
+export const isSheetOpen = () => open.length + untouched.length > 0;
 
 function step(entries: number) {
   clearTimeout(stepping);
@@ -47,6 +49,13 @@ function afterStep(action: () => void) {
   else waiting.push(action);
 }
 
+function enter(entry: Entry) {
+  open.push(entry);
+  entry.state = { ...window.history.state, sheet: entry.id, depth: (window.history.state?.depth ?? 0) + 1 };
+  entry.url = window.location.href;
+  window.history.pushState(entry.state, '');
+}
+
 // `onBack` runs when the user has gone back past the sheet; it returns true if the sheet stays open.
 // `onLeave` runs when the app itself navigates away. Call the returned release() when the sheet is gone.
 export function openSheetEntry(onBack: () => boolean, onLeave: () => void): () => void {
@@ -54,13 +63,14 @@ export function openSheetEntry(onBack: () => boolean, onLeave: () => void): () =
   let released = false;
   afterStep(() => {
     if (released) return;
-    open.push(entry);
-    entry.state = { ...window.history.state, sheet: entry.id, depth: (window.history.state?.depth ?? 0) + 1 };
-    entry.url = window.location.href;
-    window.history.pushState(entry.state, '');
+    // Opened by itself (the link of a notification). The iPhone would skip its entry on Back, and with it the page
+    // below, so it gets one at the first tap or key. Until then there is nothing typed that Back could lose.
+    if (navigator.userActivation?.isActive === false) untouched.push(entry);
+    else enter(entry);
   });
   return () => {
     released = true;
+    if (untouched.includes(entry)) untouched.splice(untouched.indexOf(entry), 1);
     afterStep(() => {
       const i = open.indexOf(entry);
       if (i < 0) return;
@@ -74,12 +84,20 @@ export function openSheetEntry(onBack: () => boolean, onLeave: () => void): () =
 // For navigating to another page: closes the sheets that are open, then runs `navigate` once their entries are gone
 export function leaveSheets(navigate: () => void): void {
   afterStep(() => {
+    untouched.splice(0).forEach((entry) => entry.onLeave());
     if (!open.length) return navigate();
     waiting.unshift(navigate);
     const leaving = open.splice(0);
     stepBack(leaving.length);
     leaving.forEach((entry) => entry.onLeave());
   });
+}
+
+// Not every browser counts a pointerup as a tap by then; the click after it always does. Escape never does.
+for (const type of ['pointerup', 'click', 'keydown']) {
+  window.addEventListener(type, () => {
+    if (untouched.length && navigator.userActivation?.isActive !== false) afterStep(() => untouched.splice(0).forEach(enter));
+  }, true);
 }
 
 window.addEventListener('popstate', (e) => {
@@ -90,6 +108,7 @@ window.addEventListener('popstate', (e) => {
   }
   if (returning) e.stopImmediatePropagation(); // there: for the router nothing has happened
   returning = undefined;
+  if (stepping === undefined) untouched.splice(0).forEach((entry) => entry.onLeave()); // the user left their page
   const passed: Entry[] = [];
   while (open.length && open.at(-1)!.id !== sheet) passed.push(open.pop()!);
   const staying = passed.filter((entry) => entry.onBack()).reverse();

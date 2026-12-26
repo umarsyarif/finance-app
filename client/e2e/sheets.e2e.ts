@@ -1,4 +1,4 @@
-// Scenarios SH1–SH27 (see SCENARIOS.md)
+// Scenarios SH1–SH28 (see SCENARIOS.md)
 import { type Locator, type Page } from '@playwright/test';
 import { test, expect, api, signUp, seedWallet, seedCategory, seedTx, thisMonth, openAddSheet, fillTransaction, saveButton, touchDrag } from './helpers';
 
@@ -256,6 +256,7 @@ test('SH13 a deep link that opens the sheet does not come back with Back', async
   const sheet = addSheet(page);
   await expect(sheet).toBeVisible();
   await settledOpen(sheet);
+  await title(sheet).tap(); // it opened without one, so its entry comes now
   expect(await sheetEntry(page)).toBeDefined();
   await expect(page).toHaveURL((url) => url.pathname === '/' && url.search === '');
   await page.goBack();
@@ -774,3 +775,45 @@ for (const kind of ['transaction', 'transfer'] as const) {
     await pageReacts(page);
   });
 }
+
+test('SH28 a reminder tapped while a transaction is open: Back asks before the typed text is lost', async ({ page }) => {
+  // Playwright's own scripts count as taps. Here only real ones do, as for a page that a notification opens.
+  await page.addInitScript(() => {
+    let last = -Infinity;
+    for (const type of ['pointerup', 'keydown']) window.addEventListener(type, (e) => { if (e.isTrusted) last = performance.now(); }, true);
+    Object.defineProperty(navigator, 'userActivation', { get: () => ({ isActive: performance.now() - last < 5000 }) });
+  });
+  await signUp(page, 'sh28');
+  const wallet = await seedWallet(page, 'KRW', 1000, 'Cash');
+  const id = await seedTx(page, wallet, await seedCategory(page, 'EXPENSE', 'Food'), 'Lunch', thisMonth(1));
+  await page.goto(`/transactions/${id}`);
+  await expect(page.getByRole('heading', { name: 'Lunch' })).toBeVisible();
+  await page.goto('/?add=new'); // what the service worker does with the open app
+  const sheet = addSheet(page);
+  await settledOpen(sheet);
+  await expect(title(sheet)).toBeVisible();
+  const { length, entry } = await page.evaluate(() => ({ length: window.history.length, entry: window.history.state?.sheet }));
+  expect(entry).toBeUndefined();
+  await title(sheet).tap();
+  await page.keyboard.type('Coffee');
+  expect(await sheetEntry(page)).toBeDefined();
+  expect(await page.evaluate(() => window.history.length)).toBe(length + 1);
+  await page.goBack();
+  await answer(page, 'Keep editing');
+  await expect(question(page)).toHaveCount(0);
+  await expect(title(sheet)).toHaveValue('Coffee');
+  await page.goBack();
+  await answer(page, 'Discard');
+  await expect(sheet).toHaveCount(0);
+  await expect.poll(() => sheetEntry(page)).toBeUndefined();
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`/transactions/${id}$`));
+
+  // Closed before anything else is touched, it leaves no dead Back
+  await page.goto('/?add=new');
+  await settledOpen(sheet);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`/transactions/${id}$`));
+});

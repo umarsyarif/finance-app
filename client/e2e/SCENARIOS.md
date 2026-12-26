@@ -198,7 +198,7 @@ regression suite `app.e2e.ts`.
 | SH10 | Close it with X, Escape, a tap and a click outside | Each closes it and leaves no dead Back |
 | SH11 | Open the Wallet list and the calendar in a sheet; pick, drag, Escape, tap outside | Only the list or calendar reacts; the sheet stays |
 | SH12 | Tap Save again while the sheet slides away | Saved once |
-| SH13 | Open `/?add=new`, then Back twice | The sheet closes and does not return; then the page before |
+| SH13 | Open `/?add=new`, tap a field, then Back twice | The sheet closes and does not return; then the page before |
 | SH14 | Double-click a notification that opens the Add sheet | The second click, on the page above the sheet, does not close it |
 | SH15 | A slow sign-out ends while a sheet is open | Login page, nothing of the sheet left, no dead Back |
 | SH16 | Back while "Delete bill?" covers the Edit bill sheet | Both close, nothing is deleted, and the page reacts to taps |
@@ -214,3 +214,4 @@ regression suite `app.e2e.ts`.
 | SH25 | Change a transaction in the Edit sheet, X, "Discard", Edit again | Its details are unchanged; the untouched Edit sheet closes without asking |
 | SH26 | Changed form: Back, also twice in quick succession, "Keep editing", Back, "Discard"; three times | The text stays; the history returns to the entry made by the tap that opened the sheet, and never grows; after "Discard" one Back leaves the page |
 | SH27 | Slow save of a transaction or transfer: X, Escape, a tap outside, drag down, Back; let it fail and close; save again and let it succeed | Nothing closes or asks while it saves, and the type chips are disabled; after the failure each way asks and the values are there; the success closes the sheet |
+| SH28 | Transaction page open, then `/?add=new` without a tap (a reminder): type, Back, "Keep editing", Back, "Discard", Back; again, but only Escape | No history entry before the first tap, one after it; Back asks and the text stays; one more Back shows the transaction, also after Escape |
