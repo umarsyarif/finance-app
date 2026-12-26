@@ -106,6 +106,7 @@ regression suite `app.e2e.ts`.
 | H16 | Latest fails to load; "Try again" | The message instead of "No transactions yet"; then the rows |
 | H17 | Twelve-digit amounts on a 320px wide phone | Income, Expense and Net are complete, each on one line inside the card |
 | H18 | A wallet card's month request fails, then works on a pull to refresh | "Couldn't load this month" without amounts, never "No activity"; then the numbers |
+| H19 | At 320px with a balance of Rp 999,999,999,999, switch the currency inside the Total card and reload | The total is complete, the chips stay inside the card, and the choice is kept |
 
 ## Profile (`profile.e2e.ts`)
 | ID | Scenario | Expected |

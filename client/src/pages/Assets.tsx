@@ -19,7 +19,7 @@ export default function Assets() {
 
   return (
     <>
-      <PageTitle eyebrow="Portfolio" title="Assets" />
+      <PageTitle title="Assets" />
       <div className="space-y-4">
         <CurrencyToggle currencies={['KRW', 'IDR']} value={currency} onChange={setSelectedCurrency} />
 

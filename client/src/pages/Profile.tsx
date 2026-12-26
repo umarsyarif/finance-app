@@ -133,7 +133,7 @@ export default function Profile() {
 
   return (
     <>
-      <PageTitle eyebrow="Account" title="Profile" />
+      <PageTitle title="Profile" />
 
       <div className="space-y-4">
         <section aria-label="Profile card" className="space-y-5 rounded-[24px] bg-card p-5 shadow-resting">

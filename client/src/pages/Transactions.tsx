@@ -29,7 +29,7 @@ export function MonthlyTransactionsView() {
 
   return (
     <>
-      <PageTitle eyebrow="Monthly ledger" title="Transactions" />
+      <PageTitle title="Transactions" />
       <WalletCards selectedWalletId={walletId ?? selectedWalletId} onSelect={setSelectedWalletId} month={currentDate} refreshKey={dataVersion} />
       {!walletId && walletsLoading && <Loading className="mt-6"><DayListSkeleton /></Loading>}
       {walletId && (

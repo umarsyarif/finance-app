@@ -17,7 +17,7 @@ import { useStats } from '@/hooks/use-stats';
 import { currenciesOf, resolveCurrency, resolveWalletId } from '@/lib/selection';
 import { formatAmount } from '@/lib/format-utils';
 import { formatDateForDateInput, getStartOfMonth, getEndOfMonth } from '@/lib/date-utils';
-import { Bone, ChartSkeleton, Loading, RowsSkeleton, SummarySkeleton, TotalSkeleton, WalletCardSkeleton } from '@/components/skeletons';
+import { ChartSkeleton, Loading, RowsSkeleton, SummarySkeleton, TotalSkeleton, WalletCardSkeleton } from '@/components/skeletons';
 
 const LATEST = 5;
 
@@ -78,12 +78,11 @@ export default function Dashboard() {
 
   return (
     <>
-      <PageTitle eyebrow="Overview" title="Home" action={<NotificationBell refreshKey={dataVersion} />} />
+      <PageTitle title="Home" action={<NotificationBell refreshKey={dataVersion} />} />
 
       {wallets.length === 0 && walletsLoading ? (
         <Loading className="space-y-6">
-          <div className="flex gap-2"><Bone className="h-11 w-20" /><Bone className="h-11 w-20" /></div>
-          <TotalSkeleton />
+          <TotalSkeleton chips />
           <WalletCardSkeleton />
           <RowsSkeleton rows={5} />
         </Loading>
@@ -96,10 +95,11 @@ export default function Dashboard() {
         <WalletCards onOpen={openWallet} refreshKey={dataVersion} />
       ) : (
         <div className="space-y-6">
-          <CurrencyToggle currencies={currenciesOf(wallets)} value={currency} onChange={setSelectedCurrency} />
-
           <section aria-label="Total" className="rounded-[24px] bg-card p-5 shadow-resting">
-            <p className="text-xs text-muted-foreground">Total</p>
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs text-muted-foreground">Total</p>
+              <CurrencyToggle onCard currencies={currenciesOf(wallets)} value={currency} onChange={setSelectedCurrency} />
+            </div>
             <p className="text-2xl font-bold tabular-nums">{formatAmount(total, null, currency)}</p>
             <p className="text-xs text-muted-foreground">{inCurrency.length} {inCurrency.length === 1 ? 'wallet' : 'wallets'}</p>
           </section>

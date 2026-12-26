@@ -80,7 +80,6 @@ export function Wallets() {
       <PushedBar />
       <PageTitle
         id={PUSHED_TITLE}
-        eyebrow="Accounts"
         title="Wallets"
         action={
           <PillButton onClick={() => (tab === 'wallets' ? setWalletSheet({ wallet: null }) : setCategorySheet({ category: null }))}>

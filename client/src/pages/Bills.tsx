@@ -45,7 +45,7 @@ export default function Bills() {
   return (
     <>
       <PushedBar />
-      <PageTitle id={PUSHED_TITLE} eyebrow="Money" title="Bills" action={<PillButton onClick={() => setEditing('new')}><Plus />Add bill</PillButton>} />
+      <PageTitle id={PUSHED_TITLE} title="Bills" action={<PillButton onClick={() => setEditing('new')}><Plus />Add bill</PillButton>} />
       {error && <p role="alert" className="text-sm text-expense">{error}</p>}
       {loading && bills.length === 0 && !error && (
         <Loading className="space-y-3"><CardSkeleton lines={1} /><CardSkeleton lines={1} /><CardSkeleton lines={1} /></Loading>

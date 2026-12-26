@@ -76,10 +76,14 @@ export function WalletCardSkeleton() {
 }
 
 /** A small card with a label and a big number (Home total, Assets total) */
-export function TotalSkeleton() {
+export function TotalSkeleton({ chips }: { chips?: boolean }) {
   return (
     <div className={cn(card, 'space-y-2 p-5')}>
-      <Bone className="h-3 w-12" />
+      {chips ? (
+        <div className="flex h-11 items-center justify-between"><Bone className="h-3 w-12" /><Bone className="h-11 w-32" /></div>
+      ) : (
+        <Bone className="h-3 w-12" />
+      )}
       <Bone className="h-7 w-44" />
       <Bone className="h-3 w-16" />
     </div>

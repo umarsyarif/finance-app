@@ -1,4 +1,4 @@
-// Scenarios H1–H18 (see SCENARIOS.md)
+// Scenarios H1–H19 (see SCENARIOS.md)
 import { type Page } from '@playwright/test';
 import { test, expect, api, signUp, seedWallet, seedCategory, seedTx, thisMonth, prevMonth, card, row, openAddSheet, fillTransaction, saveButton, pullDown } from './helpers';
 
@@ -288,4 +288,25 @@ test('H18 a wallet card whose numbers could not be loaded says so, and shows the
   await page.unrouteAll();
   await pullDown(page);
   await expect(card(page, 'Main KRW')).toContainText('2% of income spent');
+});
+
+test('H19 the currency switch sits inside the Total card, also on a narrow screen with a long total', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await signUp(page, 'h19');
+  await seedWallet(page, 'KRW', 1000, 'Won');
+  await seedWallet(page, 'IDR', 999999999999, 'Rupiah', false);
+  await page.goto('/');
+  await expect(total(page)).toContainText('₩1,000');
+  await total(page).getByRole('radio', { name: 'IDR' }).click();
+  const amount = total(page).getByText(/Rp\s999,999,999,999/);
+  await expect(amount).toBeVisible();
+  const box = (await total(page).boundingBox())!;
+  for (const part of [amount, ...(await total(page).getByRole('radio').all())]) {
+    const [left, right] = await part.evaluate((el) => { const { left } = el.getBoundingClientRect(); return [left, left + el.scrollWidth]; });
+    expect(left).toBeGreaterThan(box.x);
+    expect(right).toBeLessThan(box.x + box.width);
+  }
+  await page.reload();
+  await expect(total(page).getByRole('radio', { name: 'IDR' })).toBeChecked();
+  await expect(amount).toBeVisible();
 });

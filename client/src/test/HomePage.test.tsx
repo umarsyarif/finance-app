@@ -52,6 +52,25 @@ describe('Home', () => {
     expect(screen.queryByRole('button', { name: /theme/i })).not.toBeInTheDocument();
   });
 
+  it('has no small label above the title', () => {
+    wallets = mixed;
+    renderHome();
+    expect(screen.getByRole('heading', { level: 1, name: 'Home' }).closest('section')).toHaveTextContent(/^Home$/);
+  });
+
+  it('switches the currency inside the Total card; one currency has no switch', () => {
+    wallets = mixed;
+    const { unmount } = renderHome();
+    const total = within(screen.getByRole('region', { name: 'Total' }));
+    fireEvent.click(within(total.getByRole('radiogroup', { name: 'Currency' })).getByRole('radio', { name: 'KRW' }));
+    expect(shell.setSelectedCurrency).toHaveBeenCalledWith('KRW');
+    unmount();
+    wallets = [mixed[0]];
+    renderHome();
+    expect(screen.getByRole('region', { name: 'Total' })).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+  });
+
   it('does not query before wallets load', () => {
     wallets = [];
     renderHome();

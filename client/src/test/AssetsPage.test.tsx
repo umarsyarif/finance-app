@@ -29,10 +29,9 @@ const renderPage = () => render(<MemoryRouter><Assets /></MemoryRouter>);
 describe('Assets page', () => {
   beforeEach(() => { hook = { data: portfolio(), loading: false, error: null, refetch: vi.fn() }; });
 
-  it('shows the heading and eyebrow', () => {
+  it('shows the heading, without a small label above it', () => {
     renderPage();
-    expect(screen.getByRole('heading', { name: 'Assets' })).toBeTruthy();
-    expect(screen.getByText('Portfolio')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Assets' }).closest('section')).toHaveTextContent(/^Assets$/);
   });
 
   it('shows the total and a positive gain', () => {
