@@ -8,6 +8,7 @@ import { CurrencyToggle } from '@/components/finance/currency-toggle';
 import { CurrencySummary } from '@/components/finance/currency-summary';
 import { YearChart } from '@/components/finance/year-chart';
 import { PageTitle, PillButton } from '@/components/page-header';
+import { NotificationBell } from '@/components/notification-bell';
 import { useAppShell } from '@/components/app-layout';
 import { useAppNavigate } from '@/hooks/use-app-navigate';
 import { useWallets } from '@/hooks/use-wallets';
@@ -77,7 +78,7 @@ export default function Dashboard() {
 
   return (
     <>
-      <PageTitle eyebrow="Overview" title="Home" />
+      <PageTitle eyebrow="Overview" title="Home" action={<NotificationBell refreshKey={dataVersion} />} />
 
       {wallets.length === 0 && walletsLoading ? (
         <Loading className="space-y-6">

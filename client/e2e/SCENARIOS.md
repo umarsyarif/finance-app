@@ -20,7 +20,7 @@ regression suite `app.e2e.ts`.
 | A7 | Visit a protected page signed out | Redirected to /login |
 | A8 | Visit /login while signed in | Sent to the dashboard, not a 404 |
 | A9 | Log out from the header menu | Back on /login; protected pages redirect again |
-| A10 | Header avatar shows the user's initials | Initials of the registered name |
+| A10 | The avatar on Profile shows the user's initials | Initials of the registered name |
 
 ## Dashboard (`dashboard.e2e.ts`)
 | ID | Scenario | Expected |
@@ -99,9 +99,9 @@ regression suite `app.e2e.ts`.
 | ID | Scenario | Expected |
 |---|---|---|
 | P1 | Visit /settings | Redirects to /profile; card shows name and "Member since" |
-| P2 | Upload a photo, then remove it | Photo on Profile and the Home avatar; gone after Remove |
+| P2 | Upload a photo, then remove it | Photo on Profile, also after a reload; gone after Remove |
 | P3 | Edit profile, Change password, Shortcut token | Name saves; both sheets open |
-| P4 | Greeting and theme toggle off Home | Only Home shows the greeting and "Open profile" link |
+| P4 | Visit every page, then pick Dark on Profile | No greeting, avatar link or theme button anywhere; the theme changes |
 | P5 | Pick a wallet icon and red colour | Card tile filled red with an icon |
 | P6 | Sign out from Profile | Back on /login |
 
@@ -109,7 +109,7 @@ regression suite `app.e2e.ts`.
 | ID | Scenario | Expected |
 |---|---|---|
 | G1 | Edit profile sheet shows current name and email | Prefilled |
-| G2 | Change name and save on Profile | Card and Home initials show the new name |
+| G2 | Change name and save on Profile | The card and its initials show the new name |
 | G3 | Change password sheet | Works (old password stops working) |
 | G4 | Appearance: pick Dark | `dark` class on <html>, persists after reload |
 | G5 | All Profile sections on a phone-width screen | Each section visible |
@@ -157,6 +157,7 @@ regression suite `app.e2e.ts`.
 | N1 | Mocked list: a BILL (unread, today) and a SHORTCUT_SAVED (read, yesterday) | Home bell reads "Notifications, 1 unread"; the page shows "Today"/"Yesterday", "Record payment" and "View"; "Mark all read" posts `{ all: true }` |
 | N2 | Create a bill via Profile → Bills → Add bill, then open `/?add=bill:<id>` | The list shows the bill and "Every month on the 5th"; the Add transaction sheet opens with the bill's amount, name and wallet "Cash"; saving creates one transaction |
 | N3 | Profile → Notifications: Daily reminder off, time 20:30, Monthly summary off; reload | `GET /api/notifications/settings` returns the saved values and the switches show them |
+| N4 | Mocked list with one unread: Home, bell, Mark all read, Back | The bell is 44px and had a dot; after Back it reads "Notifications" with no dot, without a reload |
 
 ## Pushed pages (`navigation.e2e.ts`)
 | ID | Scenario | Expected |
@@ -171,7 +172,7 @@ regression suite `app.e2e.ts`.
 | NV7 | NV1–NV3 with reduced motion | Same results |
 | NV8 | NV1–NV3 in a browser without page transitions | Same results |
 | NV9 | Browser Back and Forward | No animation of ours; our own Back does animate |
-| NV10 | Double-tap a Profile row, Back, and Back over Home (where the avatar lies under it); with and without page transitions | Each acts once; the page that opens gets no click |
+| NV10 | Double-tap a Profile row, Back, and Back over Home; with and without page transitions | Each acts once; the page that opens gets no click |
 | NV11 | Transactions → Home → bell → double-tap a notification that opens Home; with and without page transitions | The same Home with the Add sheet open; one browser Back leaves Home for Transactions |
 
 ## Bottom sheets (`sheets.e2e.ts`)

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import Dashboard from '@/pages/Dashboard';
 
@@ -18,6 +18,7 @@ vi.mock('@/hooks/use-stats', () => ({
   useStats: (o: unknown) => { statsOpts(o); return { monthlySummary: null, categoryBreakdown: [], incomeBreakdown: [], trendData: [], loading: false, error: null, ...statsState }; },
 }));
 vi.mock('@/components/finance/wallet-cards', () => ({ WalletCards: () => <div data-testid="wallet-cards" /> }));
+vi.mock('@/hooks/use-unread-count', () => ({ useUnreadCount: () => 2 }));
 vi.mock('@/components/finance/year-chart', () => ({ YearChart: () => null }));
 const shell = { selectedCurrency: 'IDR', setSelectedCurrency: vi.fn(), selectedWalletId: undefined as string | undefined, setSelectedWalletId: vi.fn(), dataVersion: 0, notifyDataChanged: vi.fn() };
 vi.mock('@/components/app-layout', () => ({ useAppShell: () => shell }));
@@ -40,6 +41,16 @@ describe('Home', () => {
     { id: 'i1', currency: 'IDR', isMain: false, balance: 1500 },
     { id: 'i2', currency: 'IDR', isMain: false, balance: 2500 },
   ];
+
+  it('has the bell beside the title and no greeting, name or theme button', () => {
+    wallets = mixed;
+    renderHome();
+    const titleBlock = screen.getByRole('heading', { level: 1, name: 'Home' }).closest('section')!;
+    expect(within(titleBlock).getByRole('link', { name: 'Notifications, 2 unread' })).toHaveAttribute('href', '/notifications');
+    expect(screen.queryByText(/Good (morning|afternoon|evening)/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open profile' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /theme/i })).not.toBeInTheDocument();
+  });
 
   it('does not query before wallets load', () => {
     wallets = [];

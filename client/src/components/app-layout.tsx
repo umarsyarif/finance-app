@@ -4,7 +4,6 @@ import { toast } from 'sonner';
 import axios from '@/lib/axios';
 import type { Bill } from '@/hooks/use-bills';
 import type { TransactionDraft } from '@/hooks/use-transaction-form';
-import { AppHeader } from './app-header';
 import { AppFooter } from './app-footer';
 import { AddTransactionSheet } from './finance/add-transaction-sheet';
 import { RefreshCw } from 'lucide-react';
@@ -133,8 +132,7 @@ export function AppLayout({ tabs, pushed }: { tabs: React.ReactNode; pushed: Rea
         {tabLocation && (
           <div inert={covered} className="flex min-h-0 flex-1 flex-col">
             <div ref={scroller} data-testid="app-scroll" className="flex flex-1 flex-col overflow-y-auto overscroll-y-contain">
-              {tabLocation.pathname === '/' && <AppHeader refreshKey={dataVersion} />}
-              <main ref={tabPage} tabIndex={-1} className={cn(pageWidth, 'outline-none', tabLocation.pathname !== '/' && 'pt-6')}>
+              <main ref={tabPage} tabIndex={-1} className={cn(pageWidth, 'pt-6 outline-none')}>
                 <Routes location={tabLocation}>{tabs}</Routes>
               </main>
             </div>

@@ -1,5 +1,5 @@
-// Scenarios N1–N3 (see SCENARIOS.md). Only GET /api/notifications and POST /api/notifications/read are mocked; bills and settings are real.
-import { test, expect, signUp, seedWallet, seedCategory, api, txCount, openAddSheet, saveButton } from './helpers';
+// Scenarios N1–N4 (see SCENARIOS.md). Only GET /api/notifications and POST /api/notifications/read are mocked; bills and settings are real.
+import { test, expect, signUp, seedWallet, seedCategory, api, txCount, saveButton } from './helpers';
 
 test('N1 bell count, grouped list, actions, mark all read', async ({ page }) => {
   await signUp(page, 'n1');
@@ -88,4 +88,33 @@ test('N3 notification settings persist', async ({ page }) => {
   await expect(again.getByRole('switch', { name: 'Daily reminder' })).toHaveAttribute('aria-checked', 'false');
   await expect(again.getByRole('switch', { name: 'Monthly summary' })).toHaveAttribute('aria-checked', 'false');
   await expect(again.getByRole('switch', { name: 'Shortcut saves' })).toHaveAttribute('aria-checked', 'true');
+});
+
+test('N4 after Mark all read and Back the bell has no dot, without a reload', async ({ page }) => {
+  await signUp(page, 'n4');
+  await seedWallet(page, 'KRW', 1000, 'Cash');
+  let unreadCount = 1;
+  const notifications = [{ id: 'n1', kind: 'NUDGE', title: 'Nothing logged today', body: 'Add what you spent', url: '/?add=new', readAt: null, createdAt: new Date().toISOString() }];
+  await page.route((url) => url.pathname === '/api/notifications', (route) =>
+    route.fulfill({ json: { status: 'success', data: { notifications, nextCursor: null, unreadCount } } }));
+  await page.route((url) => url.pathname === '/api/notifications/read', (route) => {
+    unreadCount = 0;
+    return route.fulfill({ json: { status: 'success', data: { unreadCount } } });
+  });
+
+  await page.goto('/');
+  await page.evaluate(() => { (window as unknown as { same: boolean }).same = true; });
+  const unread = page.getByRole('link', { name: 'Notifications, 1 unread' });
+  await expect(unread.locator('.bg-lime')).toBeVisible();
+  const box = (await unread.boundingBox())!;
+  expect([box.width, box.height]).toEqual([44, 44]);
+  await unread.click();
+  await page.getByRole('button', { name: 'Mark all read' }).click();
+  await expect(page.getByText('All caught up')).toBeVisible();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  const bell = page.getByRole('link', { name: 'Notifications', exact: true });
+  await expect(bell).toBeVisible();
+  await expect(bell.locator('.bg-lime')).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { same?: boolean }).same)).toBe(true);
 });

@@ -1,5 +1,5 @@
 // Scenarios G1–G6 (see SCENARIOS.md)
-import { test, expect, signUp, freshIp, avatarButton, API, PASSWORD } from './helpers';
+import { test, expect, signUp, freshIp, API, PASSWORD } from './helpers';
 
 test('G1 Edit profile is prefilled with name and email', async ({ page }) => {
   const email = await signUp(page, 'g1', 'Alan Turing');
@@ -10,17 +10,14 @@ test('G1 Edit profile is prefilled with name and email', async ({ page }) => {
   await expect(dialog.getByLabel('Email Address')).toHaveValue(email);
 });
 
-test('G2 changing the name updates the card and Home initials', async ({ page }) => {
+test('G2 changing the name updates the card and its initials', async ({ page }) => {
   await signUp(page, 'g2', 'Old Name');
   await page.goto('/profile');
   await page.getByRole('button', { name: 'Edit profile' }).click();
   await page.getByRole('dialog').getByLabel('Full Name').fill('New Name');
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('region', { name: 'Profile card' })).toContainText('New Name');
-
-  await page.goto('/');
-
-  await expect(avatarButton(page)).toHaveText('NN');
+  await expect(page.getByRole('region', { name: 'Profile card' }).getByText('NN', { exact: true })).toBeVisible();
 });
 
 test('G3 changing the password takes effect', async ({ page }) => {

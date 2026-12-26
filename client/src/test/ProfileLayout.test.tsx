@@ -25,17 +25,11 @@ const renderAt = (path: string) =>
     </MemoryRouter>
   );
 
-describe('header placement', () => {
-  it('shows greeting, avatar link and theme toggle on Home', () => {
-    renderAt('/');
-    expect(screen.getByText(/Good (morning|afternoon|evening)/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open profile' })).toHaveAttribute('href', '/profile');
-    expect(screen.getByRole('button', { name: /theme/i })).toBeInTheDocument();
-  });
-
-  it.each(['/transactions', '/wallets'])('shows none of it on %s', (path) => {
+describe('app shell', () => {
+  it.each(['/', '/transactions', '/wallets'])('puts no greeting, avatar link or theme button on %s', (path) => {
     renderAt(path);
     expect(screen.queryByText(/Good (morning|afternoon|evening)/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open profile' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /theme/i })).not.toBeInTheDocument();
   });
 });

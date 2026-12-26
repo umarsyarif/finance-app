@@ -1,5 +1,5 @@
 // Scenarios A1–A10 (see SCENARIOS.md)
-import { test, expect, signUp, uniqueEmail, freshIp, seedWallet, logOutViaUi, avatarButton, PASSWORD } from './helpers';
+import { test, expect, signUp, uniqueEmail, freshIp, seedWallet, logOutViaUi, PASSWORD } from './helpers';
 
 // Browser-driven register/login hit the auth rate limiter; give each test its own client IP
 test.beforeEach(async ({ context }) => {
@@ -93,8 +93,8 @@ test('A9 log out from the header menu', async ({ page }) => {
   await expect(page).toHaveURL(/\/login/);
 });
 
-test('A10 header avatar shows the user\'s initials', async ({ page }) => {
+test('A10 the avatar on Profile shows the user\'s initials', async ({ page }) => {
   await signUp(page, 'a10', 'Ada Lovelace');
-  await page.goto('/');
-  await expect(avatarButton(page)).toHaveText('AL');
+  await page.goto('/profile');
+  await expect(page.getByRole('region', { name: 'Profile card' }).getByText('AL', { exact: true })).toBeVisible();
 });

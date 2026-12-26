@@ -9,7 +9,6 @@ import { PULL_THRESHOLD } from '@/hooks/use-pull-to-refresh';
 
 vi.mock('@/lib/axios', () => ({ default: { get: vi.fn().mockResolvedValue({ data: { data: { bills: [] } } }) } }));
 vi.mock('@/services/secure-storage.service', () => ({ secureStorage: { getItem: () => null, setItem: vi.fn() } }));
-vi.mock('@/components/app-header', () => ({ AppHeader: () => null }));
 vi.mock('@/components/finance/add-transaction-sheet', () => ({ AddTransactionSheet: ({ open }: { open: boolean }) => (open ? <p>add sheet</p> : null) }));
 
 let nav: ReturnType<typeof useAppNavigate>;

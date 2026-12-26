@@ -13,14 +13,13 @@ test('P1 /settings opens Profile with the profile card', async ({ page }) => {
   await expect(profileCard).toContainText('Member since');
 });
 
-test('P2 an uploaded photo shows on Profile and as the Home avatar', async ({ page }) => {
+test('P2 an uploaded photo shows on Profile, also after a reload', async ({ page }) => {
   await signUp(page, 'p2');
   await page.goto('/profile');
   await page.getByLabel('Change photo').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: PNG });
   await expect(page.getByRole('region', { name: 'Profile card' }).locator('img[src*="/api/users/me/avatar"]')).toBeVisible();
-  await page.goto('/');
-  await expect(page.getByRole('link', { name: 'Open profile' }).locator('img[src*="/api/users/me/avatar"]')).toBeVisible();
-  await page.goto('/profile');
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Profile card' }).locator('img[src*="/api/users/me/avatar"]')).toBeVisible();
   await page.getByRole('button', { name: 'Remove photo' }).click();
   await expect(page.getByRole('region', { name: 'Profile card' }).locator('img')).toHaveCount(0);
 });
@@ -39,17 +38,18 @@ test('P3 profile sheets open and the name saves', async ({ page }) => {
   await expect(page.getByRole('dialog')).toContainText(/token/i);
 });
 
-test('P4 greeting and theme toggle appear only on Home', async ({ page }) => {
+test('P4 no greeting, avatar link or theme button on any page', async ({ page }) => {
   await signUp(page, 'p4');
-  await page.goto('/');
-  await expect(page.getByText(/Good (morning|afternoon|evening)/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Toggle theme' })).toBeVisible();
-  for (const path of ['/transactions', '/wallets', '/profile']) {
+  for (const path of ['/', '/transactions', '/assets', '/wallets', '/profile']) {
     await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByText(/Good (morning|afternoon|evening)/)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Toggle theme' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Open profile' })).toHaveCount(0);
   }
+  // The theme is chosen here
+  await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Dark' }).click();
+  await expect(page.locator('html')).toHaveClass(/dark/);
 });
 
 test('P5 a wallet icon and colour show as a filled tile', async ({ page }) => {

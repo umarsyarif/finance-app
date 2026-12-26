@@ -1,6 +1,6 @@
 // Scenarios NV1–NV11 (see SCENARIOS.md)
 import { type Locator, type Page } from '@playwright/test';
-import { test, expect, signUp, seedWallet, card, pullDown, avatarButton } from './helpers';
+import { test, expect, signUp, seedWallet, card, pullDown } from './helpers';
 
 const pushedPage = (page: Page) => page.getByTestId('pushed-page');
 const tabScroller = (page: Page) => page.getByTestId('app-scroll');
@@ -210,13 +210,10 @@ for (const [how, prepare] of both) test(`NV10 a double tap acts once and presses
   await expect(page).toHaveURL(/\/profile$/);
   expect(await seen.clicks()).toBe(2);
   expect(seen.urls).toEqual(['/wallets', '/profile']);
-  // Back over Home, where the avatar (a link to Profile) sits in the same place
+  // Back over Home
   await page.goto('/');
   await page.getByRole('link', { name: 'Notifications', exact: true }).click();
   await expect(pushedPage(page).getByRole('heading', { name: 'Notifications' })).toBeVisible();
-  const [b, a] = [(await back(page).boundingBox())!, (await avatarButton(page).boundingBox())!];
-  const x = b.x + b.width / 2, y = b.y + b.height / 2;
-  expect(x > a.x && x < a.x + a.width && y > a.y && y < a.y + a.height, 'Back lies over the avatar').toBe(true);
   await pause(page);
   seen = await record(page);
   await doubleTap(page, back(page));

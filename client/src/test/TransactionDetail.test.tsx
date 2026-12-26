@@ -12,7 +12,6 @@ import TransactionDetail from '@/pages/TransactionDetail';
 vi.mock('@/lib/axios', () => ({ default: { get: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock('@/services/secure-storage.service', () => ({ secureStorage: { getItem: () => null, setItem: vi.fn() } }));
-vi.mock('@/components/app-header', () => ({ AppHeader: () => null }));
 vi.mock('@/components/finance/add-transaction-sheet', () => ({ AddTransactionSheet: () => null }));
 
 const lunch: Transaction = {

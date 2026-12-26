@@ -26,7 +26,6 @@ vi.mock('@/hooks/use-stats', () => ({
 vi.mock('@/components/finance/wallet-cards', () => ({ WalletCards: () => null }));
 vi.mock('@/components/finance/transactions-list', async (orig) => ({ ...(await orig<object>()), TransactionsList: () => null }));
 vi.mock('@/components/finance/year-chart', () => ({ YearChart: () => null }));
-vi.mock('@/components/app-header', () => ({ AppHeader: () => null }));
 vi.mock('@/components/app-footer', () => ({ AppFooter: () => null }));
 
 let go: (to: string) => void = () => {};

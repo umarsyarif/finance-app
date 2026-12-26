@@ -80,9 +80,6 @@ export async function walletBalance(page: Page, walletId: string) {
 export const prevMonth = (page: Page) => page.getByRole('button', { name: 'Previous month' }).first().click();
 export const nextMonth = (page: Page) => page.getByRole('button', { name: 'Next month' }).first().click();
 
-// Home header only
-export const avatarButton = (page: Page) => page.getByRole('link', { name: 'Open profile' });
-
 export async function logOutViaUi(page: Page) {
   await page.goto('/profile');
   await page.getByRole('button', { name: 'Sign out' }).click();
