@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
-import { ArrowLeftRight, Search } from 'lucide-react';
+import { flushSync } from 'react-dom';
+import { ArrowLeftRight, Search, X } from 'lucide-react';
 import { FilterChips } from './filter-chips';
 import { MonthSwitcher } from './month-switcher';
 import { PillButton } from '@/components/page-header';
@@ -99,6 +100,12 @@ export function typeCounts(transactions: Transaction[]) {
   return { ALL: transactions.length, INCOME: income, EXPENSE: plain.length - income };
 }
 
+// Income minus expense, without transfers; null when there is nothing else
+export function dayTotal(rows: Transaction[]): number | null {
+  const plain = rows.filter((t) => !t.transferId);
+  return plain.length === 0 ? null : plain.reduce((sum, t) => sum + (t.type === 'INCOME' ? t.amount : -t.amount), 0);
+}
+
 export const typeOptions = (counts: Record<TypeFilter, number>) => [
   { value: 'ALL' as const, label: 'All', count: counts.ALL },
   { value: 'INCOME' as const, label: 'Income', count: counts.INCOME },
@@ -125,6 +132,18 @@ export function TransactionsList({ walletId, month, year, currentDate, onMonthCh
   if (!loading) shownKey.current = error && transactions.length === 0 ? null : listKey; // after an error, Try again shows it too
   const [query, setQuery] = useState('');
   const [type, setType] = useState<TypeFilter>('ALL');
+  const [searching, setSearching] = useState(false);
+  const searchField = useRef<HTMLInputElement>(null);
+  const searchIcon = useRef<HTMLButtonElement>(null);
+  // Focus inside the tap: iOS opens the keyboard for nothing later
+  const openSearch = () => {
+    flushSync(() => setSearching(true));
+    searchField.current?.focus();
+  };
+  const closeSearch = () => {
+    flushSync(() => { setQuery(''); setSearching(false); });
+    searchIcon.current?.focus();
+  };
 
   const searched = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -144,6 +163,13 @@ export function TransactionsList({ walletId, month, year, currentDate, onMonthCh
     return [...groups.entries()];
   }, [visible]);
 
+  // More of this day's rows may still be to load, so its total is not known
+  const partialDay = hasMore && transactions.length > 0 ? new Date(transactions[transactions.length - 1].date).toDateString() : null;
+  const totalLabel = (key: string, rows: Transaction[]) => {
+    const total = key === partialDay ? null : dayTotal(rows);
+    return total === null ? null : formatAmount(total, total > 0 ? 'INCOME' : total < 0 ? 'EXPENSE' : null, rows[0].wallet?.currency);
+  };
+
   const dayLabel = (key: string) => {
     const d = new Date(key);
     const today = new Date();
@@ -156,19 +182,33 @@ export function TransactionsList({ walletId, month, year, currentDate, onMonthCh
 
   return (
     <div className="space-y-6">
-      <MonthSwitcher date={currentDate} onChange={onMonthChange} />
-
-      <label className="flex h-[52px] items-center gap-3 rounded-[20px] bg-card px-[18px] shadow-resting focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
-        <Search aria-hidden className="size-[18px] text-muted-foreground" />
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search this month"
-          aria-label="Search this month"
-          className="h-full flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
-        />
-      </label>
+      {searching ? (
+        <div className="flex h-[52px] items-center rounded-[20px] bg-card pr-1 shadow-resting focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
+          <label className="flex h-full min-w-0 flex-1 items-center gap-3 pl-[18px]">
+            <Search aria-hidden className="size-[18px] shrink-0 text-muted-foreground" />
+            <input
+              ref={searchField}
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); closeSearch(); } }}
+              placeholder="Search this month"
+              aria-label="Search this month"
+              className="h-full min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+            />
+          </label>
+          <button type="button" aria-label="Close search" onClick={closeSearch} className="flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+            <X className="size-5" />
+          </button>
+        </div>
+      ) : (
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1"><MonthSwitcher date={currentDate} onChange={onMonthChange} /></div>
+          <button ref={searchIcon} type="button" aria-label="Search this month" onClick={openSearch} className="flex size-[52px] shrink-0 items-center justify-center rounded-full bg-card shadow-resting hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <Search className="size-5" />
+          </button>
+        </div>
+      )}
 
       <FilterChips label="Transaction type" options={typeOptions(typeCounts(searched))} value={type} onChange={setType} />
 
@@ -179,23 +219,27 @@ export function TransactionsList({ walletId, month, year, currentDate, onMonthCh
           <p className="text-expense">{error}</p>
           <PillButton onClick={refetch}>Try again</PillButton>
         </div>
-      ) : days.length === 0 ? (
-        <p className="py-12 text-center text-muted-foreground">
-          {transactions.length === 0 ? 'No transactions this month.' : 'Nothing matches.'}
-        </p>
       ) : (
         <div className="space-y-6">
-          {days.map(([key, rows]) => (
-            <section key={key} className="space-y-2">
-              <div className="flex justify-between px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                <h2>{dayLabel(key)}</h2>
-                <span className="normal-case tracking-normal">{rows.length} {rows.length === 1 ? 'transaction' : 'transactions'}</span>
-              </div>
-              <RowsCard>
-                {rows.map((t) => <TransactionRow key={t.id} transaction={t} onClick={() => go(`/transactions/${t.id}`, { transaction: t })} />)}
-              </RowsCard>
-            </section>
-          ))}
+          {days.length === 0 && (
+            <p className="py-12 text-center text-muted-foreground">
+              {transactions.length === 0 ? 'No transactions this month.' : 'Nothing matches.'}
+            </p>
+          )}
+          {days.map(([key, rows]) => {
+            const total = totalLabel(key, rows);
+            return (
+              <section key={key}>
+                <div className="sticky top-0 z-10 -mx-6 flex justify-between bg-background px-7 pt-1 pb-2 text-xs font-medium text-muted-foreground">
+                  <h2 className="uppercase tracking-wide">{dayLabel(key)}</h2>
+                  {total && <span className="tabular-nums">{total}</span>}
+                </div>
+                <RowsCard>
+                  {rows.map((t) => <TransactionRow key={t.id} transaction={t} onClick={() => go(`/transactions/${t.id}`, { transaction: t })} />)}
+                </RowsCard>
+              </section>
+            );
+          })}
           {hasMore && (
             <PillButton className="w-full justify-center" onClick={loadMore} disabled={loadingMore}>
               {loadingMore ? 'Loading…' : 'Load more'}

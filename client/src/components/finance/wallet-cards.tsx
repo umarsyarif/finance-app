@@ -19,12 +19,13 @@ interface WalletCardsProps {
   walletIds?: string[]; // show only these wallets
   month?: Date; // in/out period; defaults to the current month
   refreshKey?: number;
+  compact?: boolean; // one line per wallet, without the arrow to Wallets (Transactions)
 }
 
 const LONG_PRESS_MS = 500;
 
 // Horizontal snap row of wallet cards (DESIGN.md "Wallet Card"); the card in view is the selected wallet
-export function WalletCards({ selectedWalletId, onSelect, onOpen, walletIds, month, refreshKey }: WalletCardsProps) {
+export function WalletCards({ selectedWalletId, onSelect, onOpen, walletIds, month, refreshKey, compact }: WalletCardsProps) {
   const { wallets: allWallets, loading, error, refetch, setMainWallet } = useWallets(refreshKey);
   const { notifyDataChanged } = useAppShell();
   const manage = useAppNavigate().linkTo('/wallets');
@@ -94,7 +95,7 @@ export function WalletCards({ selectedWalletId, onSelect, onOpen, walletIds, mon
   const cancelPress = () => window.clearTimeout(pressTimer.current);
 
   if (loading && wallets.length === 0) {
-    return <Loading><WalletCardSkeleton /></Loading>;
+    return <Loading><WalletCardSkeleton compact={compact} /></Loading>;
   }
   if (error && wallets.length === 0) {
     return (
@@ -129,6 +130,8 @@ export function WalletCards({ selectedWalletId, onSelect, onOpen, walletIds, mon
           : !s ? '\u00a0' // keeps the line's height, so nothing jumps
           : pct !== null ? (over ? 'Spent more than earned' : `${pct}% of income spent`)
           : s.expense > 0 ? 'No income ' + periodText : 'No activity ' + periodText;
+        const main = wallet.isMain && <span className="shrink-0 rounded-full bg-lime-soft px-2 py-0.5 text-xs font-semibold">Main</span>;
+        const balance = formatAmount(wallet.balance, null, wallet.currency);
         return (
           <article
             key={wallet.id}
@@ -145,34 +148,48 @@ export function WalletCards({ selectedWalletId, onSelect, onOpen, walletIds, mon
               onClick: () => open(wallet.id),
               onKeyDown: (e: React.KeyboardEvent) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(wallet.id); } },
             })}
-            className={cn('w-[calc(100%-24px)] shrink-0 snap-start select-none space-y-4 rounded-[24px] bg-card p-5 shadow-resting', onOpen && 'cursor-pointer')}
+            className={cn('w-[calc(100%-24px)] shrink-0 snap-start select-none rounded-[24px] bg-card shadow-resting', compact ? 'space-y-3 p-4' : 'space-y-4 p-5', onOpen && 'cursor-pointer')}
           >
-            <div className="flex items-center gap-3">
-              <WalletTile icon={wallet.icon} color={wallet.color} />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <h3 className="truncate text-[19px] font-bold">{wallet.name}</h3>
-                  {wallet.isMain && <span className="rounded-full bg-lime-soft px-2 py-0.5 text-xs font-semibold">Main</span>}
+            {compact ? (
+              <div className="flex items-center gap-2">
+                <WalletTile icon={wallet.icon} color={wallet.color} className="size-10 rounded-[12px] [&_svg]:size-5" />
+                {/* One line high: a tag that does not fit beside 64px of the name wraps out of sight */}
+                <div className="flex h-6 min-w-0 flex-1 flex-wrap items-center gap-x-2 overflow-hidden">
+                  <h3 className="min-w-0 max-w-max shrink grow basis-16 truncate text-[17px]/6 font-bold">{wallet.name}</h3>
+                  {main}
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  {walletCaption(wallet)}
-                </p>
+                <p className="shrink-0 text-[17px] font-bold tabular-nums">{balance}</p>
               </div>
-              <Link
-                {...manage}
-                aria-label={`Manage ${wallet.name}`}
-                onClick={(e) => { e.stopPropagation(); manage.onClick(e); }}
-                onPointerDown={(e) => e.stopPropagation()}
-                className="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-muted hover:bg-border focus-visible:outline-2 focus-visible:outline-ring after:absolute after:-inset-1"
-              >
-                <ArrowUpRight className="size-[18px]" />
-              </Link>
-            </div>
+            ) : (
+              <>
+                <div className="flex items-center gap-3">
+                  <WalletTile icon={wallet.icon} color={wallet.color} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <h3 className="truncate text-[19px] font-bold">{wallet.name}</h3>
+                      {main}
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {walletCaption(wallet)}
+                    </p>
+                  </div>
+                  <Link
+                    {...manage}
+                    aria-label={`Manage ${wallet.name}`}
+                    onClick={(e) => { e.stopPropagation(); manage.onClick(e); }}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    className="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-muted hover:bg-border focus-visible:outline-2 focus-visible:outline-ring after:absolute after:-inset-1"
+                  >
+                    <ArrowUpRight className="size-[18px]" />
+                  </Link>
+                </div>
 
-            <div>
-              <p className="text-xs text-muted-foreground">Balance</p>
-              <p className="text-2xl font-bold tabular-nums">{formatAmount(wallet.balance, null, wallet.currency)}</p>
-            </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Balance</p>
+                  <p className="text-2xl font-bold tabular-nums">{balance}</p>
+                </div>
+              </>
+            )}
 
             <div className="space-y-2">
               <div

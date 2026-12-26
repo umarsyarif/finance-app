@@ -30,7 +30,7 @@ export function MonthlyTransactionsView() {
   return (
     <>
       <PageTitle title="Transactions" />
-      <WalletCards selectedWalletId={walletId ?? selectedWalletId} onSelect={setSelectedWalletId} month={currentDate} refreshKey={dataVersion} />
+      <WalletCards compact selectedWalletId={walletId ?? selectedWalletId} onSelect={setSelectedWalletId} month={currentDate} refreshKey={dataVersion} />
       {!walletId && walletsLoading && <Loading className="mt-6"><DayListSkeleton /></Loading>}
       {walletId && (
         <div className="mt-6">

@@ -1,6 +1,6 @@
-// Scenarios T1–T22 (see SCENARIOS.md)
+// Scenarios T1–T28 (see SCENARIOS.md)
 import { type BrowserContext, type Page, type Request } from '@playwright/test';
-import { test, expect, api, signUp, seedWallet, seedCategory, seedTx, walletBalance, prevMonth, nextMonth, thisMonth, row, listRow, pushedPage as details, backButton, card, fillTransaction, saveButton, openAddSheet } from './helpers';
+import { test, expect, api, signUp, seedWallet, seedCategory, seedTx, walletBalance, prevMonth, nextMonth, thisMonth, row, listRow, pushedPage as details, backButton, card, fillTransaction, saveButton, openAddSheet, openSearch, touchDrag } from './helpers';
 
 const monthLabel = (offset: number) => {
   const now = new Date();
@@ -137,7 +137,7 @@ test('T9 a note typed when adding is found by search and not shown in the row', 
   await expect(row(page, 'Kimbap')).toBeVisible();
   await expect(page.getByText('Near Sinchon')).toHaveCount(0);
 
-  await page.getByRole('searchbox', { name: 'Search this month' }).fill('sinchon');
+  await (await openSearch(page)).fill('sinchon');
   await expect(row(page, 'Kimbap')).toBeVisible();
   await expect(row(page, 'Lunch')).toHaveCount(0);
 });
@@ -162,20 +162,19 @@ async function busyList(page: Page, tag: string) {
   await prevMonth(page);
   await page.getByRole('button', { name: 'Load more' }).click();
   await expect(listRow(page, 'bulk-119')).toBeAttached();
-  await page.getByRole('searchbox', { name: 'Search this month' }).fill('bulk');
+  await (await openSearch(page)).fill('bulk');
   await page.getByRole('radio', { name: /Expense/ }).click();
   await page.evaluate(() => document.fonts.ready.then(() => {}));
   await listRow(page, 'bulk-112').evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const state = async () => ({
     wallet: await card(page, 'Daily').evaluate((el) => Math.round(el.getBoundingClientRect().left)),
-    month: await page.getByText(monthLabel(-1)).count(),
     search: await page.locator('input[type="search"]').inputValue(),
     filter: await scroller(page).locator('[role="radio"][aria-checked="true"]').textContent(),
     rows: await scroller(page).getByText(/^bulk-\w+$/).count(),
     scroll: await scroller(page).evaluate((el) => el.scrollTop),
   });
   const before = await state();
-  expect(before).toMatchObject({ month: 1, search: 'bulk', filter: expect.stringContaining('Expense'), rows: 96 });
+  expect(before).toMatchObject({ search: 'bulk', filter: expect.stringContaining('Expense'), rows: 96 });
   expect(before.scroll).toBeGreaterThan(1000);
   return { state, before };
 }
@@ -526,4 +525,98 @@ test('T22 saving again after the answer was lost saves the transaction once', as
   await expect(sheet).toBeHidden();
   await expect(row(page, 'Coffee')).toHaveCount(1);
   expect(await walletBalance(page, wallet)).toBe(87500);
+});
+
+test('T24 swiping the compact cards picks the wallet; a long press makes it the main one', async ({ page }) => {
+  const { food } = await setup(page, 't24');
+  const trip = await seedWallet(page, 'KRW', 5000, 'Trip', false);
+  await seedTx(page, trip, food, 'Hotel', thisMonth(2), 700);
+  await page.reload();
+  await expect(row(page, 'Lunch')).toBeVisible();
+  const from = (await card(page, 'Daily').boundingBox())!;
+  const y = from.y + from.height / 2;
+  await touchDrag(page, { x: from.x + from.width - 20, y }, { x: from.x + 20, y });
+  await expect(row(page, 'Hotel')).toBeVisible();
+  await expect(card(page, 'Trip')).toContainText('₩4,300');
+  await expect(card(page, 'Trip').getByText('Main')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /^Manage / })).toHaveCount(0);
+
+  await expect.poll(async () => Math.round((await card(page, 'Trip').boundingBox())!.x)).toBeLessThan(60); // the swipe has settled
+  const to = (await card(page, 'Trip').boundingBox())!;
+  const point = { x: to.x + 60, y: to.y + 30 };
+  await touchDrag(page, point, point, { hold: 700 });
+  await expect(card(page, 'Trip').getByText('Main')).toBeVisible();
+  await expect(card(page, 'Daily').getByText('Main')).toHaveCount(0);
+});
+
+test('T25 on a narrow screen a long name shortens and a long balance is complete', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await signUp(page, 't25');
+  const id = await seedWallet(page, 'KRW', 999999999999, 'Savings for the house and the garden');
+  await page.goto('/transactions');
+  const wallet = card(page, 'Savings for the house and the garden');
+  const balance = wallet.getByText('₩999,999,999,999', { exact: true });
+  await expect(balance).toBeVisible();
+  const [box, shown] = [(await wallet.boundingBox())!, (await balance.boundingBox())!];
+  expect(shown.x + shown.width).toBeLessThanOrEqual(box.x + box.width - 15); // inside the padding
+  expect(await balance.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  const name = (await wallet.getByRole('heading').boundingBox())!;
+  expect(name.x + name.width).toBeLessThanOrEqual(shown.x);
+
+  // With an everyday balance some of the name is left; the "Main" tag gives way first
+  await api(page, 'patch', `/api/wallets/${id}`, { balance: 7208500 });
+  await page.reload();
+  await expect(wallet).toContainText('₩7,208,500');
+  expect((await wallet.getByRole('heading').boundingBox())!.width).toBeGreaterThanOrEqual(44);
+});
+
+test('T26 a day header stays at the top while its day scrolls, hides the rows under it, and the next one replaces it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 400 }); // each day is longer than the screen
+  const { wallet, food } = await setup(page, 't26');
+  for (let i = 0; i < 12; i++) await seedTx(page, wallet, food, `row-${i}`, thisMonth(i < 6 ? 2 : 1, 8 + (i % 6)), 100);
+  await page.reload();
+  const header = (day: number) => page.getByRole('heading', { level: 2 }).filter({ hasText: new RegExp(`(^|\\D)${day} `) }).locator('..');
+  await expect(header(2)).toContainText('-₩600');
+  const top = async (day: number) => Math.round((await header(day).boundingBox())!.y - (await scroller(page).boundingBox())!.y);
+  const scrollTo = (day: number, past: number) =>
+    header(day).evaluate((el, by) => { const s = el.closest('[data-testid=app-scroll]')!; s.scrollTop += el.parentElement!.getBoundingClientRect().top - s.getBoundingClientRect().top + by; }, past);
+
+  for (const day of [2, 1]) {
+    await scrollTo(day, 100);
+    expect(await top(day)).toBe(0);
+    // Nothing shows through or beside it, over its whole height and width
+    const covered = await header(day).evaluate((el) => {
+      const { top, height } = el.getBoundingClientRect();
+      const points = [1, innerWidth / 2, innerWidth - 2].flatMap((x) => [1, height / 2, height - 1].map((y) => [x, top + y]));
+      return points.every(([x, y]) => el.contains(document.elementFromPoint(x, y))) && getComputedStyle(el).backgroundColor;
+    });
+    expect(covered).toMatch(/^(rgb\(|oklch\([^/]*\)$|color\([^/]*\)$)/); // an opaque colour
+  }
+  expect(await top(2)).toBeLessThan(0);
+});
+
+test('T27 Back from a search result shows the field, its text and the results', async ({ page }) => {
+  await setup(page, 't27');
+  await (await openSearch(page)).fill('lun');
+  await row(page, 'Lunch').click();
+  await expect(details(page).getByRole('heading', { name: 'Lunch' })).toBeVisible();
+  await backButton(page).click();
+  await expect(details(page)).toHaveCount(0);
+  await expect(page.getByRole('searchbox', { name: 'Search this month' })).toHaveValue('lun');
+  await expect(row(page, 'Lunch')).toBeVisible();
+  await page.getByRole('button', { name: 'Close search' }).click();
+  await expect(page.getByText(monthLabel(0))).toBeVisible();
+});
+
+test('T28 a search that matches only a row not loaded yet offers Load more, which finds it', async ({ page }) => {
+  const { wallet, food } = await setup(page, 't28');
+  await seedTx(page, wallet, food, 'needle', thisMonth(1, 0), 100);
+  await Promise.all(Array.from({ length: 100 }, (_, i) => seedTx(page, wallet, food, `hay-${i}`, thisMonth(2, 0, 1 + (i % 59)), 1)));
+  await page.reload();
+  await expect(page.getByRole('radio', { name: 'All 100' })).toBeVisible();
+  await (await openSearch(page)).fill('needle');
+  await expect(page.getByText('Nothing matches.')).toBeVisible();
+  await page.getByRole('button', { name: 'Load more' }).click();
+  await expect(row(page, 'needle')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Load more' })).toHaveCount(0);
 });

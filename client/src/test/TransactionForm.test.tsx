@@ -278,6 +278,7 @@ describe('title and note in the list', () => {
     vi.mocked(axios.get).mockResolvedValue({ data: { data: { transactions: [{ ...api, description: null, note: null }], pagination: { total: 1 } } } });
     render(<TransactionsList month={3} year={2026} currentDate={new Date(date)} onMonthChange={vi.fn()} />, { wrapper: MemoryRouter });
     await screen.findByText('Food', { selector: '.font-semibold' });
+    fireEvent.click(button('Search this month'));
     type('Search this month', 'null');
     expect(screen.getByText('Nothing matches.')).toBeInTheDocument();
   });
@@ -286,6 +287,7 @@ describe('title and note in the list', () => {
     vi.mocked(axios.get).mockResolvedValue({ data: { data: { transactions: [api], pagination: { total: 1 } } } });
     render(<TransactionsList month={3} year={2026} currentDate={new Date(date)} onMonthChange={vi.fn()} />, { wrapper: MemoryRouter });
     await screen.findByText('Kimbap');
+    fireEvent.click(button('Search this month'));
     for (const q of ['kimb', 'sinchon', 'food']) {
       type('Search this month', q);
       expect(screen.getByText('Kimbap')).toBeInTheDocument();

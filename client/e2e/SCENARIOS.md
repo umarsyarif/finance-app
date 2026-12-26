@@ -65,6 +65,11 @@ regression suite `app.e2e.ts`.
 | T20 | The server saves an offline transaction, but the app is closed before the answer arrives; open it again | One row, the balance moves once, both requests carry the same id, the queue is empty |
 | T21 | Sign out while an offline transaction is being sent, and sending fails | Login page, no error, empty queue; the next user sends nothing |
 | T22 | Add online; the server saves it but the answer is lost; Save again | One transaction, and the balance moves once |
+| T24 | Swipe the compact cards; hold the second one | The list follows the swipe; the held wallet becomes the main one; no arrow to Wallets here |
+| T25 | At 320px, a long wallet name with a balance of ₩999,999,999,999 | The name shortens, the balance is complete |
+| T26 | Scroll through two days with several rows | The day's header with its total stays at the top edge, no row shows through or beside it, and the next day's header replaces it |
+| T27 | Search, open a result, go back, close the search | The field, its text and the results are still there; closing brings the month back |
+| T28 | 101 transactions this month; search for the oldest | "Nothing matches." with Load more, which finds it |
 
 ## Wallets & categories (`wallets.e2e.ts`)
 | ID | Scenario | Expected |

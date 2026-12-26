@@ -10,7 +10,7 @@ export function MonthSwitcher({ date, onChange }: { date: Date; onChange: (date:
       <button type="button" aria-label="Previous month" onClick={() => onChange(getPreviousMonth(date))} className={navButton}>
         <ChevronLeft className="size-5" />
       </button>
-      <span className="text-[15px] font-semibold">{date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</span>
+      <span className="whitespace-nowrap text-[15px] font-semibold">{date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</span>
       <button type="button" aria-label="Next month" onClick={() => onChange(getNextMonth(date))} className={navButton}>
         <ChevronRight className="size-5" />
       </button>

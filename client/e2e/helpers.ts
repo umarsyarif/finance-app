@@ -97,6 +97,14 @@ export const pushedPage = (page: Page) => page.getByTestId('pushed-page');
 export const listRow = (page: Page, text: string) => page.getByTestId('app-scroll').getByText(text, { exact: true });
 export const backButton = (page: Page) => page.getByRole('button', { name: 'Back', exact: true });
 
+// The search field of Transactions, which hides behind an icon
+export async function openSearch(page: Page) {
+  await page.getByRole('button', { name: 'Search this month' }).click();
+  const field = page.getByRole('searchbox', { name: 'Search this month' });
+  await expect(field).toBeFocused();
+  return field;
+}
+
 // The global Add sheet opened from the bottom bar
 export async function openAddSheet(page: Page) {
   await page.getByRole('button', { name: 'Add transaction' }).click();

@@ -21,7 +21,7 @@ describe('Transactions page', () => {
   it('lists only the resolved wallet (main when the stored one is gone)', () => {
     render(<MemoryRouter><MonthlyTransactionsView /></MemoryRouter>);
     expect(listProps).toHaveBeenLastCalledWith(expect.objectContaining({ walletId: 'k1' }));
-    expect(cardProps).toHaveBeenLastCalledWith(expect.objectContaining({ selectedWalletId: 'k1', onSelect: shell.setSelectedWalletId }));
+    expect(cardProps).toHaveBeenLastCalledWith(expect.objectContaining({ selectedWalletId: 'k1', onSelect: shell.setSelectedWalletId, compact: true }));
   });
 
   it('cards follow the page month', () => {

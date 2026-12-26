@@ -183,5 +183,15 @@ describe('WalletCards', () => {
       expect(await screen.findAllByText('No activity this month')).toHaveLength(2);
       expect(bar('Won')).toHaveAttribute('aria-valuenow', '0');
     });
+
+    it('compact: name, Main, balance, bar, caption and both amounts; no Manage link', async () => {
+      vi.mocked(axios.get).mockResolvedValue(spent(250));
+      renderCards({ compact: true });
+      expect(await card('Won').findByText('25% of income spent')).toBeInTheDocument();
+      for (const text of ['Won', 'Main', '₩1,000', '+₩1,000', '-₩250']) expect(card('Won').getByText(text)).toBeInTheDocument();
+      expect(bar('Won')).toHaveAttribute('aria-valuenow', '25');
+      expect(screen.queryByRole('link')).toBeNull();
+      expect(card('Won').queryByText('Balance')).toBeNull();
+    });
   });
 });

@@ -64,8 +64,17 @@ export function DayListSkeleton({ days = 2, rows = 3 }: { days?: number; rows?: 
   );
 }
 
-/** A wallet card (212px, like WalletCards) */
-export function WalletCardSkeleton() {
+/** A wallet card (212px, like WalletCards; compact: 116px, as on Transactions) */
+export function WalletCardSkeleton({ compact }: { compact?: boolean }) {
+  if (compact) {
+    return (
+      <div className={cn(card, 'flex h-[116px] flex-col justify-between p-4')}>
+        <div className="flex items-center gap-3"><Bone className="size-10 rounded-[12px]" /><Bone className="h-4 w-24" /><Bone className="ml-auto h-4 w-24" /></div>
+        <Bone className="h-2 w-full" />
+        <div className="flex justify-between gap-3"><Bone className="h-3 w-24" /><Bone className="h-3 w-24" /></div>
+      </div>
+    );
+  }
   return (
     <div className={cn(card, 'flex h-[212px] flex-col justify-between p-6')}>
       <div className="flex items-center gap-3"><Bone className="size-12 rounded-[14px]" /><div className="space-y-2"><Bone className="h-4 w-28" /><Bone className="h-3 w-16" /></div></div>
