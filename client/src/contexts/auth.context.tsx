@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import { Loader2 } from 'lucide-react';
-import axios from '@/lib/axios';
+import axios, { isSignedOut } from '@/lib/axios';
+import { PillButton } from '@/components/page-header';
 import { AxiosError } from 'axios';
 import { biometricService } from '@/services/biometric.service';
 import { secureStorage } from '@/services/secure-storage.service';
@@ -42,8 +43,29 @@ function forgetChanges() {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [unreachable, setUnreachable] = useState(false); // whether there is a session is not known
   const [biometricEnabled, setBiometricEnabled] = useState(false);
   const [biometricSupported, setBiometricSupported] = useState(false);
+
+  // Is there a session (cookie)?
+  const checkSession = async () => {
+    setLoading(true);
+    try {
+      const response = await axios.get('/api/users/me');
+      setQueueOwner(response.data.data.user.id);
+      setUser(response.data.data.user);
+      setUnreachable(false);
+    } catch (error) {
+      setUnreachable(!isSignedOut(error));
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    if (!unreachable || loading) return;
+    window.addEventListener('online', checkSession);
+    return () => window.removeEventListener('online', checkSession);
+  }, [unreachable, loading]);
 
   // Initialize auth only once on mount
   useEffect(() => {
@@ -53,15 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setBiometricSupported(supported);
       setBiometricEnabled(biometricService.isEnabled());
 
-      // Check for existing cookie session
-      try {
-        const response = await axios.get('/api/users/me');
-        setQueueOwner(response.data.data.user.id);
-        setUser(response.data.data.user);
-      } catch {
-        setUser(null);
-      }
-      setLoading(false);
+      await checkSession();
     };
 
     initializeAuth();
@@ -72,6 +86,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       <div role="status" className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background">
         <Loader2 className="size-8 animate-spin text-lime" aria-hidden="true" />
         <span className="text-sm font-medium text-muted-foreground">Loading your wallet…</span>
+      </div>
+    );
+  }
+
+  if (unreachable) {
+    return (
+      <div role="alert" className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-background px-6 text-center text-foreground">
+        <div className="space-y-1">
+          <h1 className="text-[19px] font-bold">Couldn't connect</h1>
+          <p className="text-[15px] text-muted-foreground">Check your internet connection and try again.</p>
+        </div>
+        <PillButton onClick={checkSession}>Try again</PillButton>
       </div>
     );
   }

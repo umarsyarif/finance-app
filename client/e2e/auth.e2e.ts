@@ -1,5 +1,6 @@
-// Scenarios A1–A10 (see SCENARIOS.md)
-import { test, expect, signUp, uniqueEmail, freshIp, seedWallet, logOutViaUi, PASSWORD } from './helpers';
+// Scenarios A0–A12 (see SCENARIOS.md)
+import type { Page } from '@playwright/test';
+import { test, expect, signUp, uniqueEmail, freshIp, seedWallet, seedCategory, seedTx, thisMonth, row, pullDown, logOutViaUi, PASSWORD } from './helpers';
 
 // Browser-driven register/login hit the auth rate limiter; give each test its own client IP
 test.beforeEach(async ({ context }) => {
@@ -97,4 +98,38 @@ test('A10 the avatar on Profile shows the user\'s initials', async ({ page }) =>
   await signUp(page, 'a10', 'Ada Lovelace');
   await page.goto('/profile');
   await expect(page.getByRole('region', { name: 'Profile card' }).getByText('AL', { exact: true })).toBeVisible();
+});
+
+// The access cookie has expired and the connection drops before it can be renewed
+async function dropDuringRefresh(page: Page) {
+  await page.route('**/api/auth/refresh', (route) => route.abort());
+  await page.route(/\/api\/(users\/me|wallets|transactions)/, (route) => route.fulfill({ status: 401, json: { status: 'fail', message: 'You are not logged in' } }));
+}
+
+test('A11 opening the app on a weak connection says so, not the login page; Try again continues', async ({ page }) => {
+  await signUp(page, 'a11');
+  const wallet = await seedWallet(page);
+  await seedTx(page, wallet, await seedCategory(page, 'EXPENSE', 'Food'), 'Lunch', thisMonth(1));
+  await dropDuringRefresh(page);
+  await page.goto('/transactions');
+  await expect(page.getByRole('heading', { name: "Couldn't connect" })).toBeVisible();
+  await expect(page).toHaveURL(/\/transactions$/);
+  await page.unrouteAll();
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(row(page, 'Lunch')).toBeVisible();
+});
+
+test('A12 a weak connection while the app is open keeps the page and its rows', async ({ page }) => {
+  await signUp(page, 'a12');
+  const wallet = await seedWallet(page);
+  await seedTx(page, wallet, await seedCategory(page, 'EXPENSE', 'Food'), 'Lunch', thisMonth(1));
+  await page.goto('/transactions');
+  await expect(row(page, 'Lunch')).toBeVisible();
+  await dropDuringRefresh(page);
+  const failed = page.waitForEvent('requestfailed', (r) => r.url().includes('/api/auth/refresh'));
+  await pullDown(page);
+  await failed;
+  await page.waitForTimeout(500); // long enough for a redirect
+  await expect(page).toHaveURL(/\/transactions$/);
+  await expect(row(page, 'Lunch')).toBeVisible();
 });

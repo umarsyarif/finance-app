@@ -22,6 +22,8 @@ regression suite `app.e2e.ts`.
 | A8 | Visit /login while signed in | Sent to the dashboard, not a 404 |
 | A9 | Sign out from Profile | Back on /login; protected pages redirect again |
 | A10 | The avatar on Profile shows the user's initials | Initials of the registered name |
+| A11 | Open the app while the session cannot be renewed because the connection drops; tap Try again once it is back | "Couldn't connect" on the same address, never the login page; then the page |
+| A12 | The same while the app is open, on a pull to refresh | The page and its rows stay |
 
 ## Dashboard (`dashboard.e2e.ts`)
 | ID | Scenario | Expected |
