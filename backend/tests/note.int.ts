@@ -89,10 +89,20 @@ describe('transaction note', () => {
     expect(t).toMatchObject({ note: null, description: 'x' });
   });
 
-  it('update: omitted keeps, blank clears', async () => {
+  it('a blank note is stored as null', async () => {
+    const t = await create({ note: '   ' });
+    expect(t.note).toBeNull();
+    expect((await read(t.id)).note).toBeNull();
+  });
+
+  it('update: omitted keeps, blank and null clear', async () => {
     const t = await create({ note: 'keep' });
     expect((await patch(t.id, { amount: 5 })).body.data.transaction.note).toBe('keep');
     expect((await patch(t.id, { note: '   ' })).body.data.transaction.note).toBeNull();
+    expect((await patch(t.id, { note: 'again' })).body.data.transaction.note).toBe('again');
+    const cleared = await patch(t.id, { note: null });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.data.transaction.note).toBeNull();
   });
 
   it('rejects 1001 characters, accepts 1000', async () => {

@@ -11,7 +11,7 @@ interface AddTransactionSheetProps {
   initialDraft?: TransactionDraft;
 }
 
-// Opened from the bottom bar's Add button
+// Opened by the bottom bar's Add button, or by a notification's link (?add= in app-layout.tsx)
 export function AddTransactionSheet({ open, onOpenChange, onTransactionChange, defaultWalletId, initialDraft }: AddTransactionSheetProps) {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);

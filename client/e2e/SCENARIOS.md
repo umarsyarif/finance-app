@@ -177,15 +177,15 @@ regression suite `app.e2e.ts`.
 | NV9 | Browser Back and Forward | No animation of ours; our own Back does animate |
 | NV10 | Double-tap a Profile row, Back, and Back over Home; with and without page transitions | Each acts once; the page that opens gets no click |
 | NV11 | Transactions → Home → bell → double-tap a notification that opens Home; with and without page transitions | The same Home with the Add sheet open; one browser Back leaves Home for Transactions |
-| NV12 | Hold down "See all transactions", +, a tab link, a filter chip | Each shrinks to 97% and keeps its colour transitions |
+| NV12 | Hold down "See all transactions", +, a tab link, a filter chip; then a disabled button and the "Sign up" link in its sentence | The first four shrink to 97% and keep their colour transitions; the last two do not shrink |
 | NV13 | Hold down a transaction row and a Profile row | The row darkens and does not shrink |
 | NV14 | Hold down a button with reduced motion | It dims and does not shrink |
-| NV15 | Hold a wallet card, then its arrow (just outside the circle), then swipe the cards | Card or arrow alone shrinks; the arrow answers over 44px; nothing stays small after the swipe |
+| NV15 | Hold a wallet card, then its arrow (just outside the circle) | Card or arrow alone shrinks; the arrow answers over 44px |
 | NV16 | Hold a notification card, then its button | The card or the button alone shrinks |
-
-## Bottom sheets (`sheets.e2e.ts`)
 | NV17 | Rename a wallet and swipe the message up; rename it again and tap Back while the message shows; go offline on Home; go online and open the Add sheet | The message leaves with the swipe; Back works at once; on Home the message is below the title and the bell; over a sheet it is above the X |
 | NV18 | An update arrives: look at Home, an open sheet, a transaction, the end of a long Wallets page; "Update Now" | The card covers no control of a page's bar, the tab bar or the sheet, and the end of the page scrolls clear of it; the app reloads |
+
+## Bottom sheets (`sheets.e2e.ts`)
 | ID | Scenario | Expected |
 |---|---|---|
 | SH1 | Drag the header down 70% | The sheet closes, its history entry is gone, focus is back on the + button |

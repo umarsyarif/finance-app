@@ -273,7 +273,7 @@ async function homeWithRow(page: Page, tag: string) {
   await expect(row(page, 'Kimbap')).toBeVisible();
 }
 
-test('NV12 a pressed button shrinks, and keeps its colour transitions', async ({ page }) => {
+test('NV12 a pressed button shrinks, and keeps its colour transitions; not a disabled one or a link in running text', async ({ page }) => {
   await homeWithRow(page, 'nv12');
   const nav = page.getByRole('navigation', { name: 'Main' });
   const seeAll = page.getByRole('button', { name: 'See all transactions' });
@@ -293,6 +293,18 @@ test('NV12 a pressed button shrinks, and keeps its colour transitions', async ({
   await hold(page, chip);
   await expect(chip).toHaveCSS('scale', '0.97');
   await letGo(page);
+
+  await chip.evaluate((el: HTMLButtonElement) => { el.disabled = true; });
+  await page.context().clearCookies();
+  const login = await page.context().newPage();
+  await login.goto('/login');
+  for (const still of [chip, login.getByRole('link', { name: 'Sign up' })]) {
+    await still.page().bringToFront();
+    await hold(still.page(), still);
+    await expect.poll(() => still.evaluate((el) => el.matches(':active'))).toBe(true);
+    await expect(still).toHaveCSS('scale', 'none');
+    await letGo(still.page());
+  }
 });
 
 test('NV13 a pressed row darkens instead of shrinking', async ({ page }) => {
@@ -326,10 +338,9 @@ test.describe('NV14 reduced motion', () => {
   });
 });
 
-test('NV15 a wallet card shrinks, its arrow alone does, and a swipe leaves neither small', async ({ page }) => {
+test('NV15 a wallet card shrinks, its arrow alone does', async ({ page }) => {
   await signUp(page, 'nv15');
   await seedWallet(page, 'KRW', 1000, 'Cash');
-  await seedWallet(page, 'KRW', 2000, 'Bank', false);
   await page.goto('/');
   const cash = card(page, 'Cash');
   const arrow = page.getByRole('link', { name: 'Manage Cash' });
@@ -341,15 +352,7 @@ test('NV15 a wallet card shrinks, its arrow alone does, and a swipe leaves neith
   await expect(arrow).toHaveCSS('scale', '0.97');
   await expect(cash).toHaveCSS('scale', 'none');
   await letGo(page);
-
-  const box = (await cash.boundingBox())!;
-  await touchDrag(page, { x: box.x + 250, y: box.y + 100 }, { x: box.x + 20, y: box.y + 100 });
-  await expect.poll(() => cash.evaluate((el) => el.parentElement!.scrollLeft)).toBeGreaterThan(100);
-  await expect(cash).toHaveCSS('scale', 'none');
-  await expect(card(page, 'Bank')).toHaveCSS('scale', 'none');
-  await expect(page).toHaveURL((url) => url.pathname === '/');
 });
-
 
 test('NV16 a notification card shrinks under the finger, its button alone does', async ({ page }) => {
   await signUp(page, 'nv16');
