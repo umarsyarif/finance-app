@@ -86,8 +86,9 @@ export function TransactionForm({
     refetchCategories,
   } = useTransactionForm({ type: type === 'TRANSFER' ? undefined : type, transaction, onSuccess, defaultWalletId });
 
+  // Layout effect: the sheet must know before "Saving…" shows, or closing it in that moment still asks to discard
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => onSaving?.(isSubmitting), [isSubmitting]);
+  useLayoutEffect(() => onSaving?.(isSubmitting), [isSubmitting]);
 
   // Prefill once (e.g. from a bill reminder); the user still taps Save
   useEffect(() => {

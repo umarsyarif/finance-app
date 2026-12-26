@@ -340,7 +340,12 @@ test('T16 Back on a changed Edit form asks and stays on the page; the next Back 
     if (route.request().method() === 'PATCH') await answered;
     await route.fallback();
   });
-  await saveButton(editSheet(page)).click();
+  // Escape in the very moment "Saving…" appears
+  await saveButton(editSheet(page)).evaluate(async (el: HTMLElement) => {
+    el.click();
+    while (!document.querySelector('[role=dialog]')!.textContent!.includes('Saving…')) await null;
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  });
   await expect(editSheet(page).getByRole('button', { name: 'Saving…' })).toBeVisible();
   await page.goBack();
   await page.waitForTimeout(300);
