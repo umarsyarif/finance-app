@@ -188,6 +188,7 @@ regression suite `app.e2e.ts`.
 | NV16 | Hold a notification card, then its button | The card or the button alone shrinks |
 | NV17 | Rename a wallet and swipe the message up; rename it again and tap Back while the message shows; go offline on Home; go online and open the Add sheet | The message leaves with the swipe; Back works at once; on Home the message is below the title and the bell; over a sheet it is above the X |
 | NV18 | An update arrives: look at Home, an open sheet, a transaction, the end of a long Wallets page; "Update Now" | The card covers no control of a page's bar, the tab bar or the sheet, and the end of the page scrolls clear of it; the app reloads |
+| NV19 | A new version arrives on the login page; sign in | No card over the login form; it shows on Home |
 
 ## Bottom sheets (`sheets.e2e.ts`)
 | ID | Scenario | Expected |

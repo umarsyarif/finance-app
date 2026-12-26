@@ -1,6 +1,6 @@
-// Scenarios NV1–NV18 (see SCENARIOS.md)
+// Scenarios NV1–NV19 (see SCENARIOS.md)
 import { type Locator, type Page } from '@playwright/test';
-import { test, expect, signUp, seedWallet, seedCategory, seedTx, thisMonth, row, card, pullDown, touchDrag, openAddSheet, saveButton } from './helpers';
+import { test, expect, PASSWORD, signUp, seedWallet, seedCategory, seedTx, thisMonth, row, card, pullDown, touchDrag, openAddSheet, saveButton } from './helpers';
 
 const pushedPage = (page: Page) => page.getByTestId('pushed-page');
 const tabScroller = (page: Page) => page.getByTestId('app-scroll');
@@ -416,15 +416,18 @@ test('NV17 a message covers neither Back, nor the bell, nor the X of a sheet, an
   expect((await edges(newest)).bottom).toBeLessThan((await edges(page.getByRole('button', { name: 'Close' }))).top);
 });
 
+// As when a new service worker takes over. Twice: service workers are blocked here, so the first counts as a first visit
+const update = (page: Page) => page.evaluate(() => {
+  for (let i = 0; i < 2; i++) navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
+});
+
 test('NV18 the update card covers no control, and reloads the app', async ({ page }) => {
   await homeWithRow(page, 'nv18');
   for (let i = 0; i < 6; i++) await seedWallet(page, 'KRW', 1000, `Wallet ${i}`, false);
-  // As when a new service worker takes over
-  const update = () => page.evaluate(() => { navigator.serviceWorker.dispatchEvent(new Event('controllerchange')); });
   const updateCard = page.locator('[data-slot="card"]', { hasText: 'Update Available' });
   const button = page.getByRole('button', { name: 'Update Now' });
   const top = async (l: Locator) => (await l.boundingBox())!.y;
-  await update();
+  await update(page);
   const covers = async (l: Locator) => {
     const [a, b] = [(await updateCard.boundingBox())!, (await l.boundingBox())!];
     return a.y < b.y + b.height && b.y < a.y + a.height;
@@ -445,7 +448,7 @@ test('NV18 the update card covers no control, and reloads the app', async ({ pag
   await page.goto('/wallets');
   const last = page.getByRole('button', { name: /^Delete / }).last();
   await expect(last).toBeVisible();
-  await update();
+  await update(page);
   await expect(button).toBeVisible();
   await pushedPage(page).evaluate((el) => el.scrollTo(0, el.scrollHeight));
   await expect.poll(async () => (await top(last)) + 36 < (await top(updateCard))).toBe(true);
@@ -453,4 +456,19 @@ test('NV18 the update card covers no control, and reloads the app', async ({ pag
   await mark(page);
   await button.click();
   await expect.poll(() => marked(page)).toBe(false);
+});
+
+test('NV19 the update card waits for the user to sign in', async ({ page }) => {
+  const email = await signUp(page, 'nv19');
+  await page.context().clearCookies();
+  await page.goto('/login');
+  await expect(page.getByRole('button', { name: /sign in/i })).toBeVisible();
+  await update(page);
+  await page.waitForTimeout(300);
+  await expect(page.getByText('Update Available')).toHaveCount(0);
+  await page.getByTestId('input-email').fill(email);
+  await page.getByTestId('input-password').fill(PASSWORD);
+  await page.getByTestId('submit-button').click();
+  await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
+  await expect(page.getByText('Update Available')).toBeVisible();
 });
