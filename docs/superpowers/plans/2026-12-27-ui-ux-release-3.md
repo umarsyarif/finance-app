@@ -183,7 +183,7 @@ it('"Nothing matches." still offers Load more while there is more', ...)
 it('compact: name, Main, balance, bar, caption and both amounts; no Manage link', ...)
 ```
 
-  Browser: `T23` swiping the compact cards picks the wallet, and a long press still makes it the main one. `T24` at 320px, a long name shortens and a balance of ₩999,999,999,999 is complete. `T25` while a day scrolls, its header stays at the top edge and no row shows through it; the next day's header replaces it. `T26` search, open a result, Back: the field, its text and the results are still there. `T27` 101 transactions, a search for the oldest: "Nothing matches.", "Load more", then the row.
+  Browser: `T24` swiping the compact cards picks the wallet, and a long press still makes it the main one. `T25` at 320px, a long name shortens and a balance of ₩999,999,999,999 is complete. `T26` while a day scrolls, its header stays at the top edge and no row shows through it; the next day's header replaces it. `T27` search, open a result, Back: the field, its text and the results are still there. `T28` 101 transactions, a search for the oldest: "Nothing matches.", "Load more", then the row.
 - [ ] **Step 2: Run them.** Expected: fail.
 - [ ] **Step 3: Implement.**
   - Compact card, 16px padding: one line with a 40px tile, the name (17px bold, truncates), "Main", and the balance (17px bold, never shortened); then the bar; then caption and amounts as on Home. Name and tag share a shrinking box that clips. The page passes `compact`; Home does not. A matching skeleton.
@@ -282,7 +282,7 @@ it('a delete that completes after the user went back still offers Undo, and does
 it('signing out removes the messages', ...)
 ```
 
-  The existing tests lose their confirmation step; `T6` (cancelling) is replaced. Browser: `T5` and `TR4` delete with one tap. `T6` Undo brings the row back with title, note, category and time, and the balance is right on the page and on the server. `T28` the Undo request reaches the server but its answer is lost: "Try again" leaves one row and one balance change. `T29` Undo without a connection says so, and "Try again" works once connected. `TR8` Undo of a KRW to IDR transfer restores both balances and both rows.
+  The existing tests lose their confirmation step; `T6` (cancelling) is replaced. Browser: `T5` and `TR4` delete with one tap. `T6` Undo brings the row back with title, note, category and time, and the balance is right on the page and on the server. `T29` the Undo request reaches the server but its answer is lost: "Try again" leaves one row and one balance change. `T30` Undo without a connection says so, and "Try again" works once connected. `TR8` Undo of a KRW to IDR transfer restores both balances and both rows.
 - [ ] **Step 6: Run them.** Expected: fail.
 - [ ] **Step 7: Implement.**
   - The page: "Delete transaction" sends the request at once and is disabled meanwhile. On success, or on a 404, it adds the ids to `deletedIds`, calls `notifyDataChanged` and `offerUndo`, and goes back through the existing `deleted` effect, which does nothing once the user has left. Any other failure keeps the page and the message, as now. `ConfirmationModal` goes from this page; wallets, categories, bills and "Discard changes?" keep it.
