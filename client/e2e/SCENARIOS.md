@@ -219,3 +219,14 @@ regression suite `app.e2e.ts`.
 | SH26 | Changed form: Back, also twice in quick succession, "Keep editing", Back, "Discard"; three times | The text stays; the history returns to the entry made by the tap that opened the sheet, and never grows; after "Discard" one Back leaves the page |
 | SH27 | Slow save of a transaction or transfer: X, Escape, a tap outside, drag down, Back; let it fail and close; save again and let it succeed | Nothing closes or asks while it saves, and the type chips are disabled; after the failure each way asks and the values are there; the success closes the sheet |
 | SH28 | Transaction page open, then `/?add=new` without a tap (a reminder): type, Back, "Keep editing", Back, "Discard", Back; again, but only Escape | No history entry before the first tap, one after it; Back asks and the text stays; one more Back shows the transaction, also after Escape |
+
+## Face ID lock (`lock.e2e.ts`, fake Face ID)
+
+| # | Steps | Expected |
+|---|---|---|
+| L1 | Type a title in the Add sheet, leave for 61s; Escape three times, keys, taps on the lock; unlock; Back | The lock covers the whole screen and stays; the title is there and has the focus; Back asks "Discard changes?" |
+| L2 | The same with the Wallet list open, then the calendar; Face ID refused, "Try again" | One tap is enough; the text is there and the form reacts to taps |
+| L3 | Leave with a transaction open over a scrolled list, unlock, Back | The same transaction; the list where it was |
+| L4 | Leave with a changed form, "Use password instead" | Login page, no question, no sheet |
+| L5 | Open the app with the lock on | Nothing of the app is in the page until Face ID succeeds |
+| L6 | A transaction is added elsewhere (the iOS Shortcut) while the app is locked | It is in the list after unlocking |

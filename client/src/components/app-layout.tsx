@@ -9,6 +9,7 @@ import { AddTransactionSheet } from './finance/add-transaction-sheet';
 import { RefreshCw } from 'lucide-react';
 import { secureStorage } from '@/services/secure-storage.service';
 import { parentOf, PUSHED_TITLE, type Background } from '@/hooks/use-app-navigate';
+import { useAppLock } from '@/contexts/app-lock';
 import { CHANGES_SYNCED, syncPendingChanges } from '@/hooks/use-offline';
 import { PULL_THRESHOLD, usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { checkForAppUpdate } from '@/lib/app-update';
@@ -114,6 +115,9 @@ export function AppLayout({ tabs, pushed }: { tabs: React.ReactNode; pushed: Rea
       window.removeEventListener(CHANGES_SYNCED, notifyDataChanged);
     };
   }, []);
+  // The app stays mounted behind the Face ID lock, so its pages may be old by the time it is unlocked
+  const locked = useAppLock()?.locked;
+  useEffect(() => (locked ? notifyDataChanged : undefined), [locked]);
   // Pull down at the top of any page: refetch everything and pick up a newly deployed version
   const { pull, refreshing } = usePullToRefresh(async () => {
     notifyDataChanged();

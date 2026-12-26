@@ -2,7 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 // Real browser + real backend (Postgres/Redis from `make infra`), on ports that
 // don't collide with the dev servers. Run: npm run test:e2e
-const API_PORT = 8010;
+// E2E_WEB_PORT, E2E_API_PORT and E2E_KEEP_DATA let two runs work side by side on one machine
+const API_PORT = Number(process.env.E2E_API_PORT ?? 8010);
 const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 5180);
 
 export default defineConfig({

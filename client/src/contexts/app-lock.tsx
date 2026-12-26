@@ -10,8 +10,8 @@ type AppLock = { locked: boolean; unlock: (auto?: boolean) => Promise<void>; err
 const AppLockContext = createContext<AppLock | null>(null);
 export const useAppLock = () => useContext(AppLockContext);
 
-// Face ID app lock: a local gate over an existing (30-day) session. It hides the app on cold start and
-// after time away. Not a server credential: it never signs anyone in. It is per-device and intentionally
+// Face ID app lock: a local gate over an existing (30-day) session. It covers the app on cold start and
+// after time away. After time away the app stays mounted behind it, so that an open form keeps its text. Not a server credential: it never signs anyone in. It is per-device and intentionally
 // survives sign-out (single-user app); turn it off in Profile.
 export function AppLockProvider({ children }: { children: ReactNode }) {
   const { user, biometricEnabled, biometricSupported, logout } = useAuth();
@@ -61,9 +61,13 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
   }, [enabled]);
 
   const value = { locked: locked && enabled, unlock, error, pending };
+  // On a cold start nothing of the app exists until Face ID succeeds
+  const opened = useRef(false);
+  if (!value.locked) opened.current = true;
   return (
     <AppLockContext.Provider value={value}>
-      {value.locked ? <LockScreen onUnlock={unlock} onUsePassword={logout} error={error} pending={pending} /> : children}
+      {opened.current && children}
+      {value.locked && <LockScreen onUnlock={unlock} onUsePassword={logout} error={error} pending={pending} />}
     </AppLockContext.Provider>
   );
 }

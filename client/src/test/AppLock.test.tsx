@@ -104,9 +104,35 @@ describe('AppLockProvider', () => {
     spy.mockReturnValue(now + 20_000 + AWAY_LOCK_MS + 1);
     authenticate.mockResolvedValueOnce({ success: false });
     act(() => setHidden(false));
-    expect(screen.queryByText('secret')).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Unlock with Face ID' })).toHaveAttribute('open');
     spy.mockRestore();
     await screen.findByText("Face ID didn't work");
+  });
+
+  it('coming back after a minute locks, and what was typed is still there', async () => {
+    authenticate.mockResolvedValue({ success: true });
+    render(<AppLockProvider><input aria-label="Title" /></AppLockProvider>);
+    fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Lunch' } });
+    let unlock: (r: { success: boolean }) => void = () => {};
+    authenticate.mockReturnValueOnce(new Promise((r) => (unlock = r)));
+    const now = Date.now();
+    const spy = vi.spyOn(Date, 'now').mockReturnValue(now);
+    act(() => setHidden(true));
+    spy.mockReturnValue(now + AWAY_LOCK_MS + 1);
+    act(() => setHidden(false));
+    spy.mockRestore();
+    expect(screen.getByRole('dialog', { name: 'Unlock with Face ID' })).toHaveAttribute('open');
+    await act(async () => unlock({ success: true }));
+    expect(screen.getByLabelText('Title')).toHaveValue('Lunch');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('a cold start renders nothing behind the lock', async () => {
+    authenticate.mockResolvedValue({ success: false });
+    renderApp();
+    expect(screen.getByRole('dialog', { name: 'Unlock with Face ID' })).toHaveAttribute('open');
+    await screen.findByText("Face ID didn't work");
+    expect(screen.queryByText('secret')).not.toBeInTheDocument();
   });
 
   it('"Use password instead" signs out', async () => {

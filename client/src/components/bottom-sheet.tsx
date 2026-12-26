@@ -75,14 +75,14 @@ export function BottomSheet({ open, onOpenChange, title, description = title, di
   }, [open, panel]);
 
   // A Select closes its list as the finger lands. By the time it lifts, the click would press what is under it,
-  // and the mousedown just before that would focus a field.
+  // and the mousedown just before that would focus a field. (dialog: the Face ID lock, which covers the list)
   useEffect(() => {
     if (!panel) return;
     const listeners = new AbortController();
     const options = { capture: true, signal: listeners.signal };
     let closedList = false;
     window.addEventListener('pointerdown', (e) => {
-      closedList = !!panel.querySelector('[role="combobox"][aria-expanded="true"]') && !(e.target as Element).closest('[role="listbox"], [role="alertdialog"]');
+      closedList = !!panel.querySelector('[role="combobox"][aria-expanded="true"]') && !(e.target as Element).closest('[role="listbox"], [role="alertdialog"], dialog');
     }, options);
     const drop = (e: MouseEvent) => {
       if (!closedList || e.detail === 0) return; // 0: from the keyboard
