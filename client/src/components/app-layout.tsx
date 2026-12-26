@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import axios from '@/lib/axios';
+import { openNotificationLinks } from '@/lib/notification-link';
 import type { Bill } from '@/hooks/use-bills';
 import type { TransactionDraft } from '@/hooks/use-transaction-form';
 import { AppFooter } from './app-footer';
@@ -102,20 +103,13 @@ export function AppLayout({ tabs, pushed }: { tabs: React.ReactNode; pushed: Rea
     }).catch(() => { toast.error("Couldn't load that bill"); setIsAddOpen(true); });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [add]);
-  // The link of a tapped notification, from the service worker (public/push-sw.js)
   const { go } = useAppNavigate();
   const latestGo = useRef(go);
   latestGo.current = go;
-  useEffect(() => {
-    const worker = navigator.serviceWorker as ServiceWorkerContainer | undefined; // none without https
-    const onMessage = ({ data }: MessageEvent) => {
-      if (data?.type !== 'open-url' || !/^\/(?!\/)/.test(data.url)) return;
-      if (isSheetOpen()) toast.info('Finish or close this form first. The reminder is in Notifications.');
-      else latestGo.current(data.url);
-    };
-    worker?.addEventListener('message', onMessage);
-    return () => worker?.removeEventListener('message', onMessage);
-  }, []);
+  useEffect(() => openNotificationLinks((url) => {
+    if (isSheetOpen()) toast.info('Finish or close this form first. The reminder is in Notifications.');
+    else latestGo.current(url);
+  }), []);
   const [selectedWalletId, setSelectedWalletId] = usePersisted('selected_wallet');
   const [selectedCurrency, setSelectedCurrency] = usePersisted('selected_currency');
   const [dataVersion, setDataVersion] = useState(0);

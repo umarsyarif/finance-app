@@ -254,3 +254,4 @@ regression suite `app.e2e.ts`.
 | L5 | Open the app with the lock on | Nothing of the app is in the page until Face ID succeeds |
 | L6 | A transaction is added elsewhere (the iOS Shortcut) while the app is locked | It is in the list after unlocking |
 | L7 | Tap a reminder while the app is locked | Only the lock shows; after unlocking, the reminder's page |
+| L8 | Open the app fresh; tap a reminder while the lock is up; unlock | The page of the reminder |

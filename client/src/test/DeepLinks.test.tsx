@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import axios from '@/lib/axios';
 import { toast } from 'sonner';
+import { listenForNotificationLinks } from '@/lib/notification-link';
 import { isSheetOpen } from '@/lib/sheet-history';
 import { AppLayout } from '@/components/app-layout';
 import Dashboard from '@/pages/Dashboard';
@@ -139,7 +140,7 @@ describe('deep links', () => {
   describe('the link of a tapped notification, sent by the service worker', () => {
     const worker = new EventTarget();
     const send = (data: unknown) => act(async () => { worker.dispatchEvent(new MessageEvent('message', { data })); });
-    beforeEach(() => { Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: worker }); });
+    beforeEach(() => { Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: worker }); listenForNotificationLinks(); });
     afterEach(() => { Reflect.deleteProperty(navigator, 'serviceWorker'); });
 
     it('opens in the running app, every time', async () => {
@@ -148,6 +149,16 @@ describe('deep links', () => {
       expect(await screen.findByText('September 2026')).toBeInTheDocument();
       await send({ type: 'open-url', url: '/?add=new' });
       expect(await screen.findByText('Add transaction')).toBeInTheDocument();
+    });
+
+    it('sent before the app is there (locked, no connection, loading): opens once it is, and only once', async () => {
+      await send({ type: 'open-url', url: '/?month=2026-09' });
+      const { unmount } = renderAt('/transactions');
+      expect(await screen.findByText('September 2026')).toBeInTheDocument();
+      unmount();
+      renderAt('/transactions');
+      await act(async () => {});
+      expect(screen.getByTestId('loc').textContent).toBe('/transactions');
     });
 
     it('does not take an open form away, and says where the reminder is', async () => {

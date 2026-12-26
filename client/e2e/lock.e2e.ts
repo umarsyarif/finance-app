@@ -1,4 +1,4 @@
-// Scenarios L1–L7 (see SCENARIOS.md): the Face ID lock, with a fake Face ID
+// Scenarios L1–L8 (see SCENARIOS.md): the Face ID lock, with a fake Face ID
 import { type Page } from '@playwright/test';
 import { test, expect, signUp, seedWallet, seedCategory, seedTx, thisMonth, openAddSheet, fillTransaction, row, pushedPage, backButton, tapReminder, monthLabel } from './helpers';
 
@@ -190,6 +190,16 @@ test('L7 a reminder tapped while locked shows nothing before unlocking, then its
     return width === innerWidth && height === innerHeight && el.contains(document.elementFromPoint(innerWidth / 2, 40));
   });
   expect(covers).toBe(true);
+  await faceId(page, true);
+  await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
+  await expect(page.getByText(monthLabel(-1), { exact: true })).toBeVisible();
+});
+
+test('L8 a reminder tapped before the first unlock opens after it', async ({ page }) => {
+  await open(page, 'l8', '/transactions');
+  await page.goto('/transactions');
+  await expect(lock(page)).toBeVisible();
+  await tapReminder(page, `/?month=${lastMonth}`);
   await faceId(page, true);
   await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
   await expect(page.getByText(monthLabel(-1), { exact: true })).toBeVisible();
