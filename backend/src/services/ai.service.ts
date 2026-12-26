@@ -24,6 +24,8 @@ export interface AiContext {
 export type AiInput = { text: string } | { image: string; mimeType: string };
 
 export const GEMINI_TIMEOUT_MS = 20_000;
+// Router plus two Gemini tries must end before nginx gives up at 60s
+export const ROUTER_TIMEOUT_MS = 15_000;
 
 export class AiNotConfiguredError extends Error {}
 export class AiUnavailableError extends Error {}
@@ -94,12 +96,60 @@ function getClient(): GoogleGenAI {
   return client;
 }
 
-// The only place that talks to Gemini
+const wrapText = (text: string) => `<ocr_text>\n${text.split('</ocr_text>').join('</ocr-text>')}\n</ocr_text>`;
+
+// An OpenAI-compatible router with its own model fallbacks. It does not pass a JSON schema on to
+// every provider, so the schema goes in the prompt and parseExtraction checks the reply.
+async function askRouter(baseUrl: string, input: AiInput, ctx: AiContext): Promise<AiExtraction> {
+  const isText = 'text' in input;
+  const response = await fetch(`${baseUrl}/chat/completions`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${config.get<string>('aiRouterKey')}` },
+    signal: AbortSignal.timeout(ROUTER_TIMEOUT_MS),
+    body: JSON.stringify({
+      model: config.get<string>(isText ? 'aiRouterTextModel' : 'aiRouterImageModel'),
+      stream: false,
+      temperature: 0,
+      messages: [
+        {
+          role: 'system',
+          content: `${buildPrompt(ctx)}\n\nReply with only one JSON object matching this JSON Schema:\n${JSON.stringify(responseJsonSchema)}`,
+        },
+        {
+          role: 'user',
+          content: isText
+            ? wrapText(input.text)
+            : [{ type: 'image_url', image_url: { url: `data:${input.mimeType};base64,${input.image}` } }],
+        },
+      ],
+    }),
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const reply = (await response.json()) as { choices?: { message?: { content?: string } }[] };
+  const text = reply.choices?.[0]?.message?.content?.trim();
+  return parseExtraction(text?.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''));
+}
+
+// The only place that talks to an AI: the router first when it is set up, then Gemini directly
 export async function extractTransaction(input: AiInput, ctx: AiContext): Promise<AiExtraction> {
+  const routerUrl = config.get<string>('aiRouterUrl');
+  if (routerUrl) {
+    try {
+      return await askRouter(routerUrl, input, ctx);
+    } catch (err) {
+      const e = err as { name?: string; message?: string };
+      console.error(`AI router failed: ${e?.name ?? 'Error'}: ${String(e?.message ?? '').slice(0, 300)}`);
+      if (!config.get<string>('geminiApiKey')) throw new AiUnavailableError('AI router failed');
+    }
+  }
+  return askGemini(input, ctx);
+}
+
+async function askGemini(input: AiInput, ctx: AiContext): Promise<AiExtraction> {
   const ai = getClient();
   const content =
     'text' in input
-      ? { text: `<ocr_text>\n${input.text.split('</ocr_text>').join('</ocr-text>')}\n</ocr_text>` }
+      ? { text: wrapText(input.text) }
       : { inlineData: { mimeType: input.mimeType, data: input.image } };
   // GEMINI_MODEL may list fallbacks ("a,b"): a busy or slow model hands the request to the next one
   const models = config.get<string>('geminiModel').split(',').map((m) => m.trim()).filter(Boolean);

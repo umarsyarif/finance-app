@@ -24,6 +24,6 @@ Tip: run it from Back Tap or the Action button right after paying.
 
 ## Server setup
 
-Set `GEMINI_API_KEY` (a Google AI Studio key) in `backend/.env`. Optional: `GEMINI_MODEL`, a comma-separated list tried in order when a model is busy or times out (default `gemini-3.5-flash-lite,gemini-3.1-flash-lite`). Without a key, capture answers "AI capture isn't set up". On the Gemini free tier, Google may use the text and images you send to improve its products.
+Set `GEMINI_API_KEY` (a Google AI Studio key) in `backend/.env`. Optional: `GEMINI_MODEL`, a comma-separated list tried in order when a model is busy or times out (default `gemini-3.5-flash-lite,gemini-3.1-flash-lite`). To ask an OpenAI-compatible router first, set `AI_ROUTER_URL` (ending in `/v1`) and `AI_ROUTER_KEY`; `AI_ROUTER_TEXT_MODEL` and `AI_ROUTER_IMAGE_MODEL` name its models (default `finance-text` and `finance-image`). If it fails, capture asks Gemini directly. Its providers also receive the text and images you send. Without a key or a router, capture answers "AI capture isn't set up". On the Gemini free tier, Google may use the text and images you send to improve its products.
 
 To try extraction without the Shortcut: `cd backend && npm run try-capture -- "STARBUCKS 6,500원 10/09 14:20 신한카드 승인"` (uses your quota).
