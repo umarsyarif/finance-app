@@ -1,6 +1,6 @@
-// Scenarios NV1–NV16 (see SCENARIOS.md)
+// Scenarios NV1–NV18 (see SCENARIOS.md)
 import { type Locator, type Page } from '@playwright/test';
-import { test, expect, signUp, seedWallet, seedCategory, seedTx, thisMonth, row, card, pullDown, touchDrag } from './helpers';
+import { test, expect, signUp, seedWallet, seedCategory, seedTx, thisMonth, row, card, pullDown, touchDrag, openAddSheet, saveButton } from './helpers';
 
 const pushedPage = (page: Page) => page.getByTestId('pushed-page');
 const tabScroller = (page: Page) => page.getByTestId('app-scroll');
@@ -366,4 +366,88 @@ test('NV16 a notification card shrinks under the finger, its button alone does',
   await expect(action).toHaveCSS('scale', '0.97');
   await expect(card).toHaveCSS('scale', 'none');
   await letGo(page);
+});
+
+test('NV17 a message covers neither Back, nor the bell, nor the X of a sheet, and can be swiped away', async ({ page, context }) => {
+  await signUp(page, 'nv17');
+  await seedWallet(page, 'KRW', 1000, 'Cash');
+  await openWalletsFromProfile(page);
+  const sheet = page.getByRole('dialog');
+  const message = page.locator('[data-sonner-toast]');
+  const edges = async (l: Locator) => { const b = (await l.boundingBox())!; return { top: b.y, bottom: b.y + b.height }; };
+  const newest = message.first();
+  const resting = () => expect.poll(async () => { const { top } = await edges(newest); await page.waitForTimeout(100); return (await edges(newest)).top - top; }).toBe(0);
+  const rename = async (from: string, to: string) => {
+    await page.getByRole('button', { name: `Edit ${from}` }).tap();
+    await sheet.getByLabel('Wallet Name').fill(to);
+    await saveButton(sheet).tap();
+    await expect(message).toHaveText('Wallet updated');
+    await expect(sheet).toHaveCount(0);
+  };
+  // Both within the 4s after which a message leaves by itself
+  await rename('Cash', 'Pocket');
+  await resting();
+  const { top: y } = await edges(message);
+  await touchDrag(page, { x: 200, y: y + 30 }, { x: 200, y: y - 40 });
+  await expect(message).toHaveCount(0, { timeout: 1000 });
+  await rename('Pocket', 'Purse');
+  await back(page).tap({ timeout: 1500 });
+  await expect(message).toBeVisible();
+  await expect(page).toHaveURL(/\/profile$/);
+  await expect(pushedPage(page)).toHaveCount(0);
+
+  await page.goto('/');
+  const bell = page.getByRole('link', { name: 'Notifications' });
+  await expect(bell).toBeVisible();
+  await context.setOffline(true);
+  await expect(newest).toBeVisible();
+  await resting();
+  const { top } = await edges(newest);
+  expect(top).toBeGreaterThan((await edges(bell)).bottom);
+  expect(top).toBeGreaterThan((await edges(page.getByRole('heading', { name: 'Home' }))).bottom);
+
+  await context.setOffline(false);
+  await openAddSheet(page);
+  await expect(newest).toBeVisible();
+  await resting();
+  expect((await edges(newest)).bottom).toBeLessThan((await edges(page.getByRole('button', { name: 'Close' }))).top);
+});
+
+test('NV18 the update card covers no control, and reloads the app', async ({ page }) => {
+  await homeWithRow(page, 'nv18');
+  for (let i = 0; i < 6; i++) await seedWallet(page, 'KRW', 1000, `Wallet ${i}`, false);
+  // As when a new service worker takes over
+  const update = () => page.evaluate(() => { navigator.serviceWorker.dispatchEvent(new Event('controllerchange')); });
+  const updateCard = page.locator('[data-slot="card"]', { hasText: 'Update Available' });
+  const button = page.getByRole('button', { name: 'Update Now' });
+  const top = async (l: Locator) => (await l.boundingBox())!.y;
+  await update();
+  const covers = async (l: Locator) => {
+    const [a, b] = [(await updateCard.boundingBox())!, (await l.boundingBox())!];
+    return a.y < b.y + b.height && b.y < a.y + a.height;
+  };
+  expect(await covers(page.getByRole('button', { name: 'Add transaction' }))).toBe(false);
+  expect(await covers(page.getByRole('link', { name: 'Notifications' }))).toBe(false);
+
+  // Below an open sheet
+  const save = saveButton(await openAddSheet(page));
+  await expect.poll(() => save.evaluate((el) => { const b = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)); })).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await row(page, 'Kimbap').click();
+  await settled(page);
+  for (const name of ['Back', 'Edit', 'Delete transaction']) expect(await covers(pushedPage(page).getByRole('button', { name }))).toBe(false);
+  // The end of a long page can be scrolled clear of it
+  await page.goto('/wallets');
+  const last = page.getByRole('button', { name: /^Delete / }).last();
+  await expect(last).toBeVisible();
+  await update();
+  await expect(button).toBeVisible();
+  await pushedPage(page).evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await expect.poll(async () => (await top(last)) + 36 < (await top(updateCard))).toBe(true);
+
+  await mark(page);
+  await button.click();
+  await expect.poll(() => marked(page)).toBe(false);
 });

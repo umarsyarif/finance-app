@@ -15,7 +15,8 @@ export default function App() {
             <Router />
           </AppLockProvider>
           <PWAPrompt />
-          <Toaster position="top-center" richColors />
+          {/* The offset is in index.css */}
+          <Toaster position="top-center" richColors offset={{ top: 'var(--toast-top)' }} mobileOffset={{ top: 'var(--toast-top)' }} />
         </AuthProvider>
       </BrowserRouter>
     </ThemeProvider>

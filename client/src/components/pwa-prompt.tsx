@@ -107,7 +107,7 @@ export function PWAPrompt() {
   return (
     <>
       {/* Install Prompt */}
-      {showInstallPrompt && (
+      {showInstallPrompt && !updateAvailable && (
         <Card className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-sm">
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-sm">
@@ -129,23 +129,22 @@ export function PWAPrompt() {
         </Card>
       )}
 
-      {/* Update Available Prompt */}
+      {/* Update Available Prompt: above the tab bar and its + button. Under an open sheet (z-50), over a pushed page
+          (z-45). index.css lets pages scroll clear of it. */}
       {updateAvailable && (
-        <Card className="fixed top-4 left-4 right-4 z-50 mx-auto max-w-sm">
-          <CardHeader className="pb-3">
+        <Card data-update-card className="fixed inset-x-4 bottom-[100px] z-[47] mx-auto max-w-sm flex-row items-center justify-between gap-4 px-4 py-3">
+          <div className="space-y-1">
             <CardTitle className="flex items-center gap-2 text-sm">
               <RefreshCw className="h-4 w-4" />
               Update Available
             </CardTitle>
             <CardDescription className="text-xs">
-              A new version of the app is available.
+              A new version is ready.
             </CardDescription>
-          </CardHeader>
-          <CardContent className="pt-0">
-            <Button onClick={handleUpdateClick} size="sm" className="w-full">
-              Update Now
-            </Button>
-          </CardContent>
+          </div>
+          <Button onClick={handleUpdateClick} className="h-11 shrink-0">
+            Update Now
+          </Button>
         </Card>
       )}
 

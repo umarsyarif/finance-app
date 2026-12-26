@@ -188,6 +188,13 @@ button, a[href], [role='button'], [data-press='card'] {
 /* the light amounts are below 4.5:1 on the darker colour */
 html:not(.dark) [data-press='row']:active { --income: #0c6f56; --expense: #b23a27; }
 
+/* Messages (App.tsx): below a pushed page's bar (60px) and Home's title row (95px), so that Back, Edit and the bell stay
+   free. Above an open bottom sheet, whose X would be under them. */
+:root { --toast-top: 104px; }
+:root:has([data-sheet-body]:not([inert])) { --toast-top: 16px; }
+/* The update card (pwa-prompt.tsx) must not hide the last button of a page */
+body:has([data-update-card]) main { padding-bottom: 184px; }
+
 /* A list or calendar left open in a bottom sheet that is closing would stay behind in mid-air */
 body:has([data-sheet-body][inert]) [data-radix-popper-content-wrapper] { display: none; }
 
