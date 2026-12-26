@@ -71,14 +71,19 @@ describe('usePullToRefresh', () => {
     expect(onRefresh).not.toHaveBeenCalled();
   });
 
-  it('ignores pulls that start inside an open dialog', async () => {
+  it.each(['dialog', 'alertdialog'])('ignores pulls while a %s is open, also on its backdrop', async (role) => {
     const onRefresh = vi.fn();
     const dialog = document.createElement('div');
-    dialog.setAttribute('role', 'dialog');
-    document.body.appendChild(dialog);
+    dialog.setAttribute('role', role);
+    const backdrop = document.createElement('div');
+    document.body.append(backdrop, dialog);
     renderHook(() => usePullToRefresh(onRefresh));
     await drag(0, PULL_THRESHOLD * 3, dialog);
+    await drag(0, PULL_THRESHOLD * 3, backdrop);
     expect(onRefresh).not.toHaveBeenCalled();
+    dialog.remove();
+    await drag(0, PULL_THRESHOLD * 3);
+    expect(onRefresh).toHaveBeenCalledTimes(1);
   });
 
   it('reports the pull distance while dragging and resets after release', async () => {

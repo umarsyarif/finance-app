@@ -5,8 +5,8 @@ export const PULL_THRESHOLD = 70;
 const RESISTANCE = 0.5;
 const MAX_PULL = 120;
 
-// Touch "pull down at the top of the page" gesture. Ignores pulls that start scrolled down, inside an
-// open dialog/sheet, or that turn out mostly horizontal (the wallet card carousel).
+// Touch "pull down at the top of the page" gesture. Ignores pulls that start scrolled down, while a
+// sheet or dialog is open, or that turn out mostly horizontal (the wallet card carousel).
 // scrollRef: the element the page scrolls in (the document when omitted)
 export function usePullToRefresh(onRefresh: () => Promise<void> | void, scrollRef?: RefObject<HTMLElement | null>) {
   const [pull, setPull] = useState(0);
@@ -21,8 +21,8 @@ export function usePullToRefresh(onRefresh: () => Promise<void> | void, scrollRe
     let distance = 0;
 
     const onStart = (e: TouchEvent) => {
-      const target = e.target as Element | null;
-      if (busy.current || (scrollRef?.current ? scrollRef.current.scrollTop : window.scrollY) > 0 || target?.closest?.('[role="dialog"]')) return;
+      if (busy.current || (scrollRef?.current ? scrollRef.current.scrollTop : window.scrollY) > 0) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
       start = { x: e.touches[0].clientX, y: e.touches[0].clientY };
       vertical = null;
       distance = 0;
