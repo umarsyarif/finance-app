@@ -15,12 +15,14 @@ import { deleteAllSessions } from '../src/services/user.service';
 
 const run = Date.now();
 const emails: string[] = [];
+// Kept open: supertest closes a server of its own after the first answer, and cuts off requests sent in parallel
+const server = app.listen(0);
 type Agent = ReturnType<typeof request.agent>;
 
 async function newUser(tag: string) {
   const email = `txid-${tag}-${run}@example.test`;
   emails.push(email);
-  const agent: Agent = request.agent(app);
+  const agent: Agent = request.agent(server);
   const res = await agent
     .post('/api/auth/register')
     .send({ name: tag, email, password: 'password123', passwordConfirm: 'password123' });
@@ -63,6 +65,7 @@ afterAll(async () => {
   await Promise.all(ids.map((userId) => deleteAllSessions(userId)));
   await prisma.$disconnect();
   await redisClient.quit();
+  server.close();
 });
 
 describe('a transaction with an id made by the client', () => {

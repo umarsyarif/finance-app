@@ -15,6 +15,8 @@ import { deleteAllSessions } from '../src/services/user.service';
 
 const run = Date.now();
 const emails: string[] = [];
+// Kept open: supertest closes a server of its own after the first answer, and cuts off requests sent in parallel
+const server = app.listen(0);
 
 type Agent = ReturnType<typeof request.agent>;
 
@@ -22,7 +24,7 @@ type Agent = ReturnType<typeof request.agent>;
 async function newUser(tag: string): Promise<Agent> {
   const email = `int-${tag}-${run}@example.test`;
   emails.push(email);
-  const agent = request.agent(app);
+  const agent = request.agent(server);
   const res = await agent
     .post('/api/auth/register')
     .send({ name: tag, email, password: 'password123', passwordConfirm: 'password123' });
@@ -81,6 +83,7 @@ afterAll(async () => {
   await Promise.all(ids.map((id) => deleteAllSessions(id)));
   await prisma.$disconnect();
   await redisClient.quit();
+  server.close();
 });
 
 describe('wallet balance invariant', () => {
@@ -215,7 +218,7 @@ describe('query validation', () => {
 describe('sessions', () => {
   it('logging out on one device keeps the other device signed in', async () => {
     const email = emails[1]; // bob
-    const phone = request.agent(app);
+    const phone = request.agent(server);
     expect((await phone.post('/api/auth/login').send({ email, password: 'password123' })).status).toBe(200);
 
     await bob.get('/api/auth/logout');
@@ -270,7 +273,7 @@ describe('profile and password', () => {
   });
 
   it('changes the password, signs out other devices, keeps this one', async () => {
-    const phone = request.agent(app);
+    const phone = request.agent(server);
     expect((await phone.post('/api/auth/login').send({ email: carolEmail, password: 'password123' })).status).toBe(200);
 
     const res = await carol
