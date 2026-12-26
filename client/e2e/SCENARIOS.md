@@ -39,6 +39,8 @@ regression suite `app.e2e.ts`.
 | D9 | "See all transactions" link | Opens /transactions |
 | D10 | Bottom navigation (Home, Transactions, Assets, Profile) | Each tab opens its page |
 | D11 | Long-press an IDR card while a KRW wallet is Main | Both stay Main: one Main wallet per currency |
+| D12 | Type 48500 as the amount, delete and type around the comma, save | "48,500" while typing; the cursor stays where the digit was; 48500 is saved |
+| D13 | Open Add and type at once | The digits land in the amount |
 
 ## Transactions (`transactions.e2e.ts`)
 | ID | Scenario | Expected |
@@ -157,6 +159,7 @@ regression suite `app.e2e.ts`.
 | TR4 | Delete from its page | Both rows gone; balances restored |
 | TR5 | Income/Expense filter chips | Transfer rows hidden; shown under All |
 | TR6 | The refresh hangs: edit the amounts, then the note | Both saves show at once; the second keeps the amounts |
+| TR7 | Type both amounts of a KRW to IDR transfer | Both show separators, and the rate line is right |
 
 ## Assets (`assets.e2e.ts`)
 `GET /api/assets` and the Binance connect PUT are mocked with `page.route` (the real ones call the internet); the lots endpoints are real.

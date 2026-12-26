@@ -10,6 +10,7 @@ import { useTransactionForm } from '../../hooks/use-transaction-form';
 import type { TransactionDraft } from '../../hooks/use-transaction-form';
 import { downscaleImage } from '@/lib/image';
 import { Transaction } from './transactions-list';
+import { AmountField } from './amount-field';
 import { CategoryIcon } from './category-icon';
 import { TransferForm } from './transfer-form';
 import { cn } from '@/lib/utils';
@@ -28,8 +29,6 @@ interface TransactionFormProps {
   onDirty?: () => void; // the user changed something, or a photo filled the form
   onSaving?: (saving: boolean) => void;
 }
-
-const CURRENCY_SYMBOL: Record<string, string> = { KRW: '₩', IDR: 'Rp' };
 
 // Pill used for the type switch and category choices
 function ChoiceChip({ selected, className, ...props }: React.ComponentProps<'button'> & { selected?: boolean }) {
@@ -174,7 +173,15 @@ export function TransactionForm({
     }
   };
 
-  if ((loadingWallets && wallets.length === 0) || (loadingCategories && categories.length === 0)) {
+  // Adding starts in the amount, once: not after Transfer and back. preventScroll: the sheet is still sliding up
+  const loadingForm = (loadingWallets && wallets.length === 0) || (loadingCategories && categories.length === 0);
+  const amountInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!loadingForm && !transaction && !initialDraft) amountInput.current?.focus({ preventScroll: true });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadingForm]);
+
+  if (loadingForm) {
     return <Loading><FormSkeleton /></Loading>;
   }
 
@@ -222,24 +229,7 @@ export function TransactionForm({
       </div>
       {scanError && <p role="alert" className="text-sm text-expense">{scanError}</p>}
 
-      <div>
-        <Label htmlFor="amount" className="text-xs text-muted-foreground">Amount</Label>
-        <div className="mt-1 flex items-baseline gap-2">
-          <span className="text-2xl font-bold text-muted-foreground">{CURRENCY_SYMBOL[wallet?.currency ?? ''] ?? ''}</span>
-          <input
-            id="amount"
-            type="number"
-            inputMode="decimal"
-            value={formData.amount}
-            onChange={(e) => changeField('amount', e.target.value)}
-            className="w-full bg-transparent text-[32px] font-bold leading-tight tracking-tight tabular-nums outline-none placeholder:text-muted-foreground/50"
-            placeholder="0"
-            step="0.01"
-            min="0"
-            required
-          />
-        </div>
-      </div>
+      <AmountField ref={amountInput} id="amount" label="Amount" currency={wallet?.currency} value={formData.amount} onChange={(amount) => changeField('amount', amount)} />
 
       <div className="space-y-2">
         <Label htmlFor="title">Title</Label>

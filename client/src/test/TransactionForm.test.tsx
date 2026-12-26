@@ -251,7 +251,34 @@ describe('title and note in the form', () => {
     log.mockRestore();
     chips().forEach((chip) => expect(chip).toBeEnabled());
     expect(screen.getByRole('alert')).toBeVisible();
-    expect(screen.getByLabelText('Amount')).toHaveValue(transfer ? 100 : 4500);
+    expect(screen.getByLabelText('Amount')).toHaveValue(transfer ? '100' : '4,500');
+  });
+});
+
+describe('the amount', () => {
+  const amount = () => screen.getByLabelText('Amount');
+
+  it('an amount with decimals is sent unchanged when only the title is edited', async () => {
+    await ready(<TransactionForm transaction={{ ...coffee, amount: 48500.5 }} />);
+    expect(amount()).toHaveValue('48,500.5');
+    type('Title', 'Tea');
+    fireEvent.click(button('Save expense'));
+    await waitFor(() => expect(axios.patch).toHaveBeenCalled());
+    expect(body()).toMatchObject({ amount: 48500.5, description: 'Tea' });
+  });
+
+  it('Add starts with the cursor in it, but not again after Transfer and back', async () => {
+    await ready(<TransactionForm />);
+    expect(amount()).toHaveFocus();
+    fireEvent.click(button('Transfer'));
+    await screen.findByRole('combobox', { name: 'To wallet' });
+    fireEvent.click(button('Expense'));
+    expect(amount()).not.toHaveFocus();
+  });
+
+  it.each([['Edit', <TransactionForm transaction={coffee} />], ['a prefilled form', <TransactionForm initialDraft={draft} />]])('%s does not', async (_, ui) => {
+    await ready(ui);
+    expect(amount()).not.toHaveFocus();
   });
 });
 

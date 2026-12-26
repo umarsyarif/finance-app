@@ -163,8 +163,8 @@ describe('transaction page', () => {
     expect(page().getByText(side === 'EXPENSE' ? '-₩100,000' : '+Rp 1,150,000').className).not.toMatch(/text-expense|text-income/);
     fireEvent.click(button('Edit'));
     const sheet = within(await screen.findByRole('dialog', { name: 'Edit transfer' }));
-    expect(await sheet.findByLabelText('Received (IDR)')).toHaveValue(1150000);
-    expect(sheet.getByLabelText('Amount')).toHaveValue(100000);
+    expect(await sheet.findByLabelText('Received (IDR)')).toHaveValue('1,150,000');
+    expect(sheet.getByLabelText('Amount')).toHaveValue('100,000');
   });
 
   it('opened directly: a skeleton in a named page, then the transaction', async () => {
@@ -310,7 +310,7 @@ describe('transaction page', () => {
 
       fireEvent.click(button('Edit'));
       fireEvent.change(await screen.findByLabelText(/Note/), { target: { value: 'Rent' } });
-      await waitFor(() => expect(screen.getByLabelText('Received (IDR)')).toHaveValue(2300000));
+      await waitFor(() => expect(screen.getByLabelText('Received (IDR)')).toHaveValue('2,300,000'));
       await save('Save transfer');
       expect(vi.mocked(axios.patch).mock.lastCall).toEqual(['/api/transfers/x1',
         { fromWalletId: 'w1', toWalletId: 'w2', amountSent: 200000, amountReceived: 2300000, date: '2026-12-24T03:00:00.000Z', note: 'Rent' }]);

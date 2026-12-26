@@ -1,4 +1,4 @@
-// Scenarios D1–D10 (see SCENARIOS.md)
+// Scenarios D1–D13 (see SCENARIOS.md)
 import { type Page } from '@playwright/test';
 import {
   test, expect, signUp, api, seedWallet, seedCategory, seedTx, txCount, walletBalance, thisMonth,
@@ -54,9 +54,8 @@ test('D3 sheet validates title and amount', async ({ page }) => {
   await saveButton(sheet).click();
   expect(await isValid(amount)).toBe(false); // browser blocks the empty amount
 
-  await fillTransaction(sheet, { amount: '-5' });
-  await saveButton(sheet).click();
-  expect(await isValid(amount)).toBe(false); // min="0"
+  await amount.pressSequentially('-5');
+  await expect(amount).toHaveValue('5'); // only digits
 
   await fillTransaction(sheet, { amount: '10' });
   expect(await isValid(title)).toBe(false); // empty title still blocks
@@ -202,4 +201,38 @@ test('D11 each currency keeps its own Main wallet', async ({ page }) => {
   await expect(card(page, 'Won').getByText('Main', { exact: true })).toBeVisible();
   await expect(card(page, 'Pocket').getByText('Main', { exact: true })).toBeVisible();
   await expect(card(page, 'Jago').getByText('Main', { exact: true })).toHaveCount(0);
+});
+
+test('D12 an amount shows separators while typing and is saved as typed', async ({ page }) => {
+  await signUp(page, 'd12');
+  const wallet = await seedWallet(page, 'KRW', 100000);
+  await seedCategory(page, 'EXPENSE', 'Food');
+  await page.goto('/');
+  const sheet = await openAddSheet(page);
+  const amount = sheet.getByLabel('Amount');
+  await amount.pressSequentially('48500');
+  await expect(amount).toHaveValue('48,500');
+  // Behind the comma: the 8 goes, and typing continues in its place
+  await amount.evaluate((el: HTMLInputElement) => el.setSelectionRange(3, 3));
+  await page.keyboard.press('Backspace');
+  await expect(amount).toHaveValue('4,500');
+  await page.keyboard.type('89');
+  await expect(amount).toHaveValue('489,500');
+  await page.keyboard.press('Backspace');
+  await expect(amount).toHaveValue('48,500');
+  await fillTransaction(sheet, { title: 'Emart', category: 'Food' });
+  await saveButton(sheet).click();
+  await expect(sheet).toBeHidden();
+  expect(await walletBalance(page, wallet)).toBe(51500);
+});
+
+test('D13 Add opens with the cursor in the amount', async ({ page }) => {
+  await signUp(page, 'd13');
+  await seedWallet(page);
+  await seedCategory(page, 'EXPENSE', 'Food');
+  await page.goto('/');
+  const sheet = await openAddSheet(page);
+  await expect(sheet.getByLabel('Amount')).toBeFocused();
+  await page.keyboard.type('700');
+  await expect(sheet.getByLabel('Amount')).toHaveValue('700');
 });

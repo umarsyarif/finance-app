@@ -215,7 +215,7 @@ test('W14 a wallet description replaces the transaction count on its card', asyn
 
   await expect(card(page, 'Won')).toContainText('Shinhan debit card · KRW');
   await expect(card(page, 'Won')).not.toContainText('transactions');
-  await page.goto('/transactions');
+  await page.goto('/');
   await expect(page.locator('article[aria-label="Won"]')).toContainText('Shinhan debit card · KRW');
 });
 

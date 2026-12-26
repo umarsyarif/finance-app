@@ -69,4 +69,21 @@ describe('TransferForm', () => {
     expect(await screen.findByText('Transfers need a connection')).toBeInTheDocument();
     expect(axios.post).not.toHaveBeenCalled();
   });
+
+  it('both amounts with decimals are sent unchanged when only the note is edited', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    const wallet = (id: string, name: string, currency: string) => ({ id, name, currency });
+    const row = {
+      id: 'a', amount: 48500.5, description: 'Rent', date: '2026-03-04T05:06:00.000Z', type: 'EXPENSE' as const, walletId: 'k1', categoryId: 'c', transferId: 'x',
+      transfer: { id: 'x', note: null, transactions: [{ id: 'a', amount: 48500.5, wallet: wallet('k1', 'Won bank', 'KRW') }, { id: 'b', amount: 557750.25, wallet: wallet('i1', 'Rupiah', 'IDR') }] },
+    };
+    vi.mocked(axios.patch).mockRejectedValue(new Error('x'));
+    render(<TransferForm transaction={row} />);
+    expect(screen.getByLabelText('Amount')).toHaveValue('48,500.5');
+    expect(screen.getByLabelText('Received (IDR)')).toHaveValue('557,750.25');
+    fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'Rent' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save transfer' }));
+    await waitFor(() => expect(axios.patch).toHaveBeenCalledWith('/api/transfers/x', expect.objectContaining({ amountSent: 48500.5, amountReceived: 557750.25 })));
+    await screen.findByRole('alert');
+  });
 });

@@ -1,4 +1,4 @@
-// Scenarios TR1–TR6 (see SCENARIOS.md)
+// Scenarios TR1–TR7 (see SCENARIOS.md)
 import { type Page } from '@playwright/test';
 import { test, expect, signUp, seedWallet, seedCategory, seedTx, walletBalance, api, card, openAddSheet, row, listRow, pushedPage, backButton, thisMonth } from './helpers';
 
@@ -93,7 +93,7 @@ test('TR3 edit a transfer from its page, opened from either side', async ({ page
   await expect(details.getByText('Rupiah · Rp 2,300,000')).toBeVisible();
   await details.getByRole('button', { name: 'Edit' }).click();
   await expect(sheet(page).getByRole('combobox', { name: 'From wallet' })).toHaveText('Won');
-  await expect(sheet(page).getByLabel('Received (IDR)')).toHaveValue('2300000');
+  await expect(sheet(page).getByLabel('Received (IDR)')).toHaveValue('2,300,000');
 });
 
 test('TR4 delete a transfer from its page', async ({ page }) => {
@@ -163,4 +163,23 @@ test('TR6 a saved transfer shows at once although the refresh hangs; the next ed
   await expect(details.getByRole('heading', { name: 'Rent' })).toBeVisible();
   expect(await walletBalance(page, krw)).toBe(800_000);
   expect(await walletBalance(page, idr)).toBe(2_300_000);
+});
+
+test('TR7 both amounts of a cross-currency transfer show separators, and the rate is right', async ({ page }) => {
+  await signUp(page, 'tr7');
+  await seedWallet(page, 'KRW', 1_000_000, 'Won');
+  const idr = await seedWallet(page, 'IDR', 0, 'Rupiah', false);
+  await page.goto('/');
+  await startTransfer(page);
+  await pickIn(page, 'From wallet', 'Won');
+  await pickIn(page, 'To wallet', 'Rupiah');
+  const [sent, received] = [sheet(page).getByLabel('Amount', { exact: true }), sheet(page).getByLabel('Received (IDR)')];
+  await sent.pressSequentially('100000');
+  await received.pressSequentially('1150000');
+  await expect(sent).toHaveValue('100,000');
+  await expect(received).toHaveValue('1,150,000');
+  await expect(sheet(page).getByText('1 KRW = 11.5 IDR')).toBeVisible();
+  await sheet(page).getByRole('button', { name: 'Save transfer' }).click();
+  await expect(sheet(page)).toBeHidden();
+  expect(await walletBalance(page, idr)).toBe(1_150_000);
 });

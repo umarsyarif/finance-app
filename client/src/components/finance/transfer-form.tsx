@@ -4,13 +4,12 @@ import { Button } from '../ui/button';
 import { DateTimePicker } from '../ui/datetime-picker';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Label } from '../ui/label';
+import { AmountField } from './amount-field';
 import { useWallets } from '@/hooks/use-wallets';
 import { counterpart, type Transaction } from './transactions-list';
 import { savedTransferRow } from '@/hooks/use-transactions';
 import axios from '@/lib/axios';
 import { FormSkeleton, Loading } from '@/components/skeletons';
-
-const CURRENCY_SYMBOL: Record<string, string> = { KRW: '₩', IDR: 'Rp' };
 
 interface TransferFormProps {
   transaction?: Transaction; // a transfer row: edit that transfer
@@ -131,25 +130,11 @@ export function TransferForm({ transaction, defaultWalletId, onSuccess, onDirty,
         </div>
       </div>
 
-      <div>
-        <Label htmlFor="transfer-amount" className="text-xs text-muted-foreground">Amount</Label>
-        <div className="mt-1 flex items-baseline gap-2">
-          <span className="text-2xl font-bold text-muted-foreground">{CURRENCY_SYMBOL[from?.currency ?? ''] ?? ''}</span>
-          <input id="transfer-amount" type="number" inputMode="decimal" step="0.01" min="0" placeholder="0" required
-            value={amount} onChange={(e) => change(setAmount)(e.target.value)}
-            className="w-full bg-transparent text-[32px] font-bold leading-tight tracking-tight tabular-nums outline-none placeholder:text-muted-foreground/50" />
-        </div>
-      </div>
+      <AmountField id="transfer-amount" label="Amount" currency={from?.currency} value={amount} onChange={change(setAmount)} />
 
       {cross && to && (
         <div>
-          <Label htmlFor="transfer-received" className="text-xs text-muted-foreground">Received ({to.currency})</Label>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-muted-foreground">{CURRENCY_SYMBOL[to.currency] ?? ''}</span>
-            <input id="transfer-received" type="number" inputMode="decimal" step="0.01" min="0" placeholder="0" required
-              value={received} onChange={(e) => change(setReceived)(e.target.value)}
-              className="w-full bg-transparent text-[32px] font-bold leading-tight tracking-tight tabular-nums outline-none placeholder:text-muted-foreground/50" />
-          </div>
+          <AmountField id="transfer-received" label={`Received (${to.currency})`} currency={to.currency} value={received} onChange={change(setReceived)} />
           {rate !== null && <p className="mt-1 text-sm text-muted-foreground">1 {from!.currency} = {rate} {to.currency}</p>}
         </div>
       )}

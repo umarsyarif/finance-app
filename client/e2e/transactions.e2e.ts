@@ -557,6 +557,7 @@ test('T25 on a narrow screen a long name shortens and a long balance is complete
   const wallet = card(page, 'Savings for the house and the garden');
   const balance = wallet.getByText('₩999,999,999,999', { exact: true });
   await expect(balance).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => {})); // the fallback font is wider
   const [box, shown] = [(await wallet.boundingBox())!, (await balance.boundingBox())!];
   expect(shown.x + shown.width).toBeLessThanOrEqual(box.x + box.width - 15); // inside the padding
   expect(await balance.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);

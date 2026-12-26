@@ -209,7 +209,7 @@ it('a failed save keeps the sheet open with the typed values, and closing still 
   log.mockRestore();
   await act(async () => {}); // the sheet hears "no longer saving" in an effect, after the alert shows
   expect(screen.getByLabelText('Title')).toHaveValue('Lunch');
-  expect(screen.getByLabelText('Amount')).toHaveValue(100);
+  expect(screen.getByLabelText('Amount')).toHaveValue('100');
   close();
   expect(question()).toBeVisible();
   fireEvent.click(button('Keep editing'));
@@ -227,7 +227,7 @@ it.each<[string, React.ReactNode, string, 'post' | 'patch']>([
   ['transfer', <Edit transaction={toSavings} />, 'Save transfer', 'patch'],
 ])('a %s cannot be closed while it saves; saved, it closes by itself', async (_, ui, save, method) => {
   render(ui);
-  await waitFor(() => expect(screen.getByLabelText('Amount')).not.toHaveValue(null));
+  await waitFor(() => expect(screen.getByLabelText('Amount')).not.toHaveValue(''));
   type('Amount', '100');
   let answer!: (value: unknown) => void;
   vi.mocked(axios[method]).mockReturnValueOnce(new Promise((r) => { answer = r; }));

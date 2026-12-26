@@ -59,7 +59,7 @@ describe('deep links', () => {
     renderAt('/?add=bill:b1');
     expect(await screen.findByText('Add transaction')).toBeInTheDocument();
     expect(axios.get).toHaveBeenCalledWith('/api/bills');
-    await waitFor(() => expect(screen.getByLabelText('Amount')).toHaveValue(500000));
+    await waitFor(() => expect(screen.getByLabelText('Amount')).toHaveValue('500,000'));
     expect(screen.getByLabelText('Title')).toHaveValue('Rent');
     expect(screen.getByRole('button', { name: 'Expense' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Bills' })).toHaveAttribute('aria-pressed', 'true');
@@ -71,14 +71,14 @@ describe('deep links', () => {
     renderAt('/?add=bill:missing');
     expect(await screen.findByText('Add transaction')).toBeInTheDocument();
     expect(toast.error).toHaveBeenCalledWith('That bill no longer exists');
-    expect(screen.getByLabelText('Amount')).toHaveValue(null);
+    expect(screen.getByLabelText('Amount')).toHaveValue('');
   });
 
   it('?add=new opens an empty sheet', async () => {
     renderAt('/?add=new');
     expect(await screen.findByText('Add transaction')).toBeInTheDocument();
     expect(axios.get).not.toHaveBeenCalledWith('/api/bills');
-    expect(screen.getByLabelText('Amount')).toHaveValue(null);
+    expect(screen.getByLabelText('Amount')).toHaveValue('');
     expect(screen.getByTestId('loc').textContent).not.toContain('add=');
   });
 
@@ -109,7 +109,7 @@ describe('deep links', () => {
   it('a bill without a wallet keeps the default wallet', async () => {
     vi.mocked(axios.get).mockResolvedValue({ data: { data: { bills: [{ ...bill, walletId: null }] } } });
     renderAt('/?add=bill:b1');
-    await waitFor(() => expect(screen.getByLabelText('Amount')).toHaveValue(500000));
+    await waitFor(() => expect(screen.getByLabelText('Amount')).toHaveValue('500,000'));
     expect(screen.getByRole('combobox', { name: 'Wallet' })).toHaveTextContent('Cash');
   });
 

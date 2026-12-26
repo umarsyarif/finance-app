@@ -81,7 +81,7 @@ test('C2 a scanned photo fills the form and nothing saves until Save', async ({ 
   await expect(sheet.getByText('Reading photo…')).toBeVisible();
   await expect(saveButton(sheet)).toBeDisabled();
   await expect(sheet.getByText('Filled from photo. Check before saving.')).toBeVisible();
-  await expect(sheet.getByLabel('Amount')).toHaveValue('48500');
+  await expect(sheet.getByLabel('Amount')).toHaveValue('48,500');
   await expect(sheet.getByPlaceholder('What was it for?')).toHaveValue('Emart');
   await expect(sheet.getByRole('button', { name: 'Food' })).toHaveAttribute('aria-pressed', 'true');
   await expect(sheet.getByRole('combobox', { name: 'Wallet' })).toHaveText('KRW Main');
@@ -106,7 +106,7 @@ test('C3 a failed scan shows the reason and keeps the form editable', async ({ p
 
   await expect(sheet.getByText("Couldn't find an amount")).toBeVisible();
   await sheet.getByLabel('Amount').fill('1000');
-  await expect(sheet.getByLabel('Amount')).toHaveValue('1000');
+  await expect(sheet.getByLabel('Amount')).toHaveValue('1,000');
 });
 
 test('C4 editing a transaction has no Scan photo option', async ({ page }) => {
