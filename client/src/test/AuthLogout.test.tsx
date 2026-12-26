@@ -3,6 +3,8 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axios from '@/lib/axios';
 import { AuthProvider, useAuth } from '@/contexts/auth.context';
+import { deletedIds, savedRows } from '@/hooks/use-transactions';
+import type { Transaction } from '@/components/finance/transactions-list';
 
 vi.mock('@/lib/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), defaults: {} } }));
 vi.mock('@/services/biometric.service', () => ({ biometricService: { isSupported: async () => false, isEnabled: () => false } }));
@@ -21,5 +23,15 @@ describe('logout', () => {
     render(<AuthProvider><Grab /></AuthProvider>);
     await userEvent.click(await screen.findByText('out'));
     await waitFor(() => expect(axios.get).toHaveBeenCalledWith('/api/auth/logout'));
+  });
+
+  it('forgets the rows saved and deleted in this session', async () => {
+    vi.mocked(axios.get).mockResolvedValue({ data: { data: { user: { id: 'u1' } } } });
+    savedRows.set('t1', { id: 't1', description: 'Lunch', note: 'private', amount: 1500 } as Transaction);
+    deletedIds.add('t2');
+    render(<AuthProvider><Grab /></AuthProvider>);
+    await userEvent.click(await screen.findByText('out'));
+    await waitFor(() => expect(savedRows.size).toBe(0));
+    expect(deletedIds.size).toBe(0);
   });
 });

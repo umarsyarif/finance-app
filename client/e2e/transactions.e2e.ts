@@ -280,10 +280,14 @@ test('T14 a deleted transaction is gone from the list before the list is refresh
     }).observe(document.documentElement, { attributeFilter: ['data-nav'] });
   });
   await details(page).getByRole('button', { name: 'Delete transaction' }).click();
+  // On a slow phone the question takes longer to close than any wait we could guess
+  const cpu = await page.context().newCDPSession(page);
+  await cpu.send('Emulation.setCPUThrottlingRate', { rate: 6 });
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
   await expect(details(page)).toHaveCount(0);
   await expect(page).toHaveURL(/\/transactions$/);
   expect(await page.evaluate(() => (window as unknown as { open: number[] }).open)).toEqual([0]);
+  await cpu.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   await expect(page.getByRole('main')).toBeFocused(); // the row that had it is gone
   await expect(page.getByRole('main')).toHaveCSS('outline-style', 'none');
   await expect(row(page, 'Coffee')).toBeVisible();

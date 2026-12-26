@@ -6,6 +6,7 @@ import { biometricService } from '@/services/biometric.service';
 import { secureStorage } from '@/services/secure-storage.service';
 import { unsubscribePush } from '@/services/push.service';
 import { clearOfflineStorage } from '@/hooks/use-offline';
+import { deletedIds, savedRows } from '@/hooks/use-transactions';
 import { leaveSheets } from '@/lib/sheet-history';
 
 interface User {
@@ -105,6 +106,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       secureStorage.clear();
       clearOfflineStorage();
+      savedRows.clear();
+      deletedIds.clear();
       // The redirect to the login page would land on the history entry of a sheet that is still open
       leaveSheets(() => setUser(null));
     }
