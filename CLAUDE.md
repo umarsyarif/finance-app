@@ -142,4 +142,4 @@ Layered Express app following the pattern: **Routes → Controllers → Services
 - Schema changes need a migration (`npx prisma migrate dev`); never change `schema.prisma` without one
 - Categories with `userId = null` are global and are returned to every user alongside their own
 - Backend tests use Jest + Supertest (`.spec.ts` files in `backend/tests/`); frontend tests use Vitest + Testing Library (files in `client/src/test/`)
-- Never call real Gemini in tests: integration tests mock `extractTransaction` (`jest.mock('../src/services/ai.service', …)`) and the Playwright backend runs with `GEMINI_API_KEY=''`. For a manual check use `npm run try-capture -- "<text>"`.
+- Never call real Gemini or the AI router in tests: integration tests mock `extractTransaction` (`jest.mock('../src/services/ai.service', …)`) and the Playwright backend runs with `GEMINI_API_KEY=''` and `AI_ROUTER_URL=''`. For a manual check use `npm run try-capture -- "<text>"`.
