@@ -28,7 +28,7 @@ export const createTransactionHandler = async (
   next: NextFunction
 ) => {
   try {
-    const { walletId, categoryId, amount, description, note, date } = req.body;
+    const { id, walletId, categoryId, amount, description, note, date } = req.body;
     const userId = res.locals.user.id;
 
     // Verify the wallet belongs to the authenticated user
@@ -48,6 +48,7 @@ export const createTransactionHandler = async (
     const processedDate = processTransactionDate(date);
 
     const transaction = await createTransaction({
+      id,
       wallet: { connect: { id: walletId } },
       category: { connect: { id: categoryId } },
       amount,
@@ -63,6 +64,16 @@ export const createTransactionHandler = async (
   } catch (err: any) {
     if (err.code === 'P2025') {
       return next(new AppError(404, 'Wallet or Category not found'));
+    }
+    // The id is the only unique column: this change was saved before and its answer got lost
+    if (err.code === 'P2002') {
+      try {
+        const saved = await findUniqueTransaction({ id: req.body.id, wallet: { userId: res.locals.user.id } });
+        if (!saved) return next(new AppError(409, 'This id is already in use'));
+        return res.status(201).json({ status: 'success', data: { transaction: saved } });
+      } catch (lookupErr) {
+        return next(lookupErr);
+      }
     }
     next(err);
   }

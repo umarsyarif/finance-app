@@ -10,6 +10,8 @@ const note = string().trim().max(1000, 'Note is too long').nullish().transform((
 
 export const createTransactionSchema = object({
   body: object({
+    // Made by the client for a change queued offline, so that sending it twice saves it once
+    id: string().uuid('Invalid id').optional(),
     walletId: string({
       required_error: 'Wallet ID is required',
     }),
