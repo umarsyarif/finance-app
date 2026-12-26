@@ -44,7 +44,7 @@ export function AppFooter({ onAdd }: { onAdd: () => void }) {
                             type="button"
                             onClick={onAdd}
                             aria-label="Add transaction"
-                            className="-mt-10 size-[60px] rounded-full bg-primary text-primary-foreground shadow-raised flex items-center justify-center transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            className="-mt-10 size-[60px] rounded-full bg-primary text-primary-foreground shadow-raised flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                         >
                             <Plus className="size-7" />
                         </button>

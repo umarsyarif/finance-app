@@ -68,7 +68,8 @@ export function TransactionRow({ transaction, onClick, showDate = false }: {
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-3 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+      data-press="row"
+      className="flex w-full active:shadow-[-12px_0_0_var(--secondary),12px_0_0_var(--secondary)] items-center gap-3 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
     >
       <TransactionTile transaction={transaction} />
       <span className="min-w-0 flex-1">

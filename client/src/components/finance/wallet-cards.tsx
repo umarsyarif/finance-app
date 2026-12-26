@@ -182,7 +182,7 @@ export function WalletCards({ selectedWalletId, onSelect, onOpen, walletIds, mon
                 aria-label={`Manage ${wallet.name}`}
                 onClick={(e) => { e.stopPropagation(); manage.onClick(e); }}
                 onPointerDown={(e) => e.stopPropagation()}
-                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted hover:bg-border focus-visible:outline-2 focus-visible:outline-ring"
+                className="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-muted hover:bg-border focus-visible:outline-2 focus-visible:outline-ring after:absolute after:-inset-1"
               >
                 <ArrowUpRight className="size-[18px]" />
               </Link>

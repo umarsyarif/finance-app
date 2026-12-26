@@ -1,6 +1,6 @@
-// Scenarios NV1–NV11 (see SCENARIOS.md)
+// Scenarios NV1–NV16 (see SCENARIOS.md)
 import { type Locator, type Page } from '@playwright/test';
-import { test, expect, signUp, seedWallet, card, pullDown } from './helpers';
+import { test, expect, signUp, seedWallet, seedCategory, seedTx, thisMonth, row, card, pullDown, touchDrag } from './helpers';
 
 const pushedPage = (page: Page) => page.getByTestId('pushed-page');
 const tabScroller = (page: Page) => page.getByTestId('app-scroll');
@@ -250,4 +250,120 @@ for (const [how, prepare] of both) test(`NV11 a notification that opens Home ret
   await expect(sheet).toBeHidden();
   await page.goBack();
   await expect(page).toHaveURL(/\/transactions$/);
+});
+
+// The mouse held down on the middle of `target` (or `at`, from its top left corner)
+async function hold(page: Page, target: Locator, at?: { x: number; y: number }) {
+  await target.scrollIntoViewIfNeeded();
+  const box = (await target.boundingBox())!;
+  await page.mouse.move(box.x + (at?.x ?? box.width / 2), box.y + (at?.y ?? box.height / 2));
+  await page.mouse.down();
+}
+// Lifted elsewhere, so that nothing is clicked
+async function letGo(page: Page) {
+  await page.mouse.move(1, 1);
+  await page.mouse.up();
+}
+
+async function homeWithRow(page: Page, tag: string) {
+  await signUp(page, tag);
+  const wallet = await seedWallet(page, 'KRW', 100000, 'Cash');
+  await seedTx(page, wallet, await seedCategory(page, 'EXPENSE', 'Food'), 'Kimbap', thisMonth(1));
+  await page.goto('/');
+  await expect(row(page, 'Kimbap')).toBeVisible();
+}
+
+test('NV12 a pressed button shrinks, and keeps its colour transitions', async ({ page }) => {
+  await homeWithRow(page, 'nv12');
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  const seeAll = page.getByRole('button', { name: 'See all transactions' });
+  const add = page.getByRole('button', { name: 'Add transaction' });
+  for (const button of [seeAll, add, nav.getByRole('link', { name: 'Assets' })]) {
+    await expect(button).toHaveCSS('scale', 'none');
+    await expect(button).toHaveCSS('transition-property', /(?=.*background-color)(?=.*scale)/);
+    await expect(button).toHaveCSS('transition-duration', '0.1s');
+    await hold(page, button);
+    await expect(button).toHaveCSS('scale', '0.97');
+    await letGo(page);
+    await expect(button).toHaveCSS('scale', 'none');
+  }
+  await page.goto('/transactions');
+  const chip = page.getByRole('radio', { name: /^Expense/ });
+  await expect(chip).toHaveCSS('transition-property', /(?=.*color)(?=.*scale)/);
+  await hold(page, chip);
+  await expect(chip).toHaveCSS('scale', '0.97');
+  await letGo(page);
+});
+
+test('NV13 a pressed row darkens instead of shrinking', async ({ page }) => {
+  await homeWithRow(page, 'nv13');
+  const muted = 'rgb(238, 240, 234)';
+  const transaction = page.getByRole('button', { name: /Kimbap/ });
+  await hold(page, transaction);
+  await expect(transaction).toHaveCSS('background-color', muted);
+  await expect(transaction).toHaveCSS('scale', 'none');
+  await letGo(page);
+  await expect(transaction).not.toHaveCSS('background-color', muted);
+
+  await page.goto('/profile');
+  const profileRow = page.getByRole('button', { name: /Wallets & categories/ });
+  await hold(page, profileRow);
+  await expect(profileRow).toHaveCSS('background-color', muted);
+  await expect(profileRow).toHaveCSS('scale', 'none');
+  await letGo(page);
+});
+
+test.describe('NV14 reduced motion', () => {
+  test.use({ contextOptions: { reducedMotion: 'reduce' } });
+  test('a pressed button dims instead of shrinking', async ({ page }) => {
+    await homeWithRow(page, 'nv14');
+    const seeAll = page.getByRole('button', { name: 'See all transactions' });
+    await hold(page, seeAll);
+    await expect(seeAll).toHaveCSS('filter', 'brightness(0.94)');
+    await expect(seeAll).toHaveCSS('scale', 'none');
+    await letGo(page);
+    await expect(seeAll).toHaveCSS('filter', 'none');
+  });
+});
+
+test('NV15 a wallet card shrinks, its arrow alone does, and a swipe leaves neither small', async ({ page }) => {
+  await signUp(page, 'nv15');
+  await seedWallet(page, 'KRW', 1000, 'Cash');
+  await seedWallet(page, 'KRW', 2000, 'Bank', false);
+  await page.goto('/');
+  const cash = card(page, 'Cash');
+  const arrow = page.getByRole('link', { name: 'Manage Cash' });
+  await hold(page, cash, { x: 40, y: 100 });
+  await expect(cash).toHaveCSS('scale', '0.97');
+  await letGo(page);
+  // 44px to the finger: just outside the circle still presses it
+  await hold(page, arrow, { x: -3, y: 18 });
+  await expect(arrow).toHaveCSS('scale', '0.97');
+  await expect(cash).toHaveCSS('scale', 'none');
+  await letGo(page);
+
+  const box = (await cash.boundingBox())!;
+  await touchDrag(page, { x: box.x + 250, y: box.y + 100 }, { x: box.x + 20, y: box.y + 100 });
+  await expect.poll(() => cash.evaluate((el) => el.parentElement!.scrollLeft)).toBeGreaterThan(100);
+  await expect(cash).toHaveCSS('scale', 'none');
+  await expect(card(page, 'Bank')).toHaveCSS('scale', 'none');
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+});
+
+
+test('NV16 a notification card shrinks under the finger, its button alone does', async ({ page }) => {
+  await signUp(page, 'nv16');
+  const notifications = [{ id: 'n1', kind: 'NUDGE', title: 'Nothing logged today', body: 'Add what you spent', url: '/?add=new', readAt: null, createdAt: new Date().toISOString() }];
+  await page.route((url) => url.pathname === '/api/notifications', (route) =>
+    route.fulfill({ json: { status: 'success', data: { notifications, nextCursor: null, unreadCount: 1 } } }));
+  await page.goto('/notifications');
+  const card = page.locator('[data-press="card"]');
+  const action = card.getByRole('button', { name: 'Add expense' });
+  await hold(page, card.getByText('Add what you spent'));
+  await expect(card).toHaveCSS('scale', '0.97');
+  await letGo(page);
+  await hold(page, action);
+  await expect(action).toHaveCSS('scale', '0.97');
+  await expect(card).toHaveCSS('scale', 'none');
+  await letGo(page);
 });

@@ -174,6 +174,11 @@ regression suite `app.e2e.ts`.
 | NV9 | Browser Back and Forward | No animation of ours; our own Back does animate |
 | NV10 | Double-tap a Profile row, Back, and Back over Home; with and without page transitions | Each acts once; the page that opens gets no click |
 | NV11 | Transactions → Home → bell → double-tap a notification that opens Home; with and without page transitions | The same Home with the Add sheet open; one browser Back leaves Home for Transactions |
+| NV12 | Hold down "See all transactions", +, a tab link, a filter chip | Each shrinks to 97% and keeps its colour transitions |
+| NV13 | Hold down a transaction row and a Profile row | The row darkens and does not shrink |
+| NV14 | Hold down a button with reduced motion | It dims and does not shrink |
+| NV15 | Hold a wallet card, then its arrow (just outside the circle), then swipe the cards | Card or arrow alone shrinks; the arrow answers over 44px; nothing stays small after the swipe |
+| NV16 | Hold a notification card, then its button | The card or the button alone shrinks |
 
 ## Bottom sheets (`sheets.e2e.ts`)
 | ID | Scenario | Expected |

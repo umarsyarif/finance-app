@@ -190,8 +190,8 @@ export function WalletForm({ wallet, onSuccess }: WalletFormProps) {
                 type="button"
                 className={`w-8 h-8 rounded-full border-2 transition-all ${
                   (customColor || formData.color) === color
-                    ? 'border-foreground scale-110'
-                    : 'border-border hover:scale-105'
+                    ? 'border-foreground [transform:scale(1.1)]'
+                    : 'border-border hover:[transform:scale(1.05)]'
                 }`}
                 style={{ backgroundColor: color }}
                 onClick={() => handleColorSelect(color)}

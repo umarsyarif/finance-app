@@ -57,6 +57,7 @@ export default function Bills() {
             key={bill.id}
             type="button"
             aria-label={bill.name}
+            data-press="row"
             onClick={() => setEditing(bill)}
             className="block w-full rounded-[24px] bg-card p-5 text-left shadow-resting focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >

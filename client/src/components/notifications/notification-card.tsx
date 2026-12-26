@@ -13,9 +13,9 @@ export function NotificationCard({ item, onOpen }: { item: AppNotification; onOp
   const { Icon, tile, action, dark } = KINDS[item.kind];
   const time = new Date(item.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
   return (
-    <div className="rounded-[24px] bg-card p-5 shadow-resting">
+    <div data-press="card" className="rounded-[24px] bg-card p-5 shadow-resting">
       {/* whole card opens; the action pill below is a separate button so the two never nest */}
-      <div onClick={() => onOpen(item)} className="cursor-pointer">
+      <div data-press-area onClick={() => onOpen(item)} className="cursor-pointer">
         <div className="flex items-center gap-3">
           <div className={cn('flex size-12 shrink-0 items-center justify-center rounded-[16px]', tile)}><Icon className="size-5" /></div>
           <div className="min-w-0 flex-1">

@@ -172,6 +172,22 @@ html[data-nav='pop']::view-transition-new(root) { animation-name: page-under-bac
 @keyframes page-fade-in { from { opacity: 0; } }
 @keyframes page-fade-out { to { opacity: 0; } }
 
+/* Touch feedback: buttons shrink, rows darken. Unlayered, so that it beats the utilities. */
+html { -webkit-tap-highlight-color: transparent; }
+button, a[href], [role='button'], [data-press='card'] {
+  /* replaces the list of a transition-* utility, so it repeats what those name */
+  transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, scale;
+  transition-duration: 100ms;
+}
+/* Not what holds another pressed button (a wallet card and its arrow). data-press: "row" darkens, "none" is a link
+   in running text, "card" is pressed by its data-press-area. */
+:is(button, a[href], [role='button']):active:not(:disabled, [aria-disabled='true'], [data-press], :has(:is(button, a[href], [role='button']):active)),
+[data-press='card']:has(> [data-press-area]:active) { scale: 0.97; }
+/* --muted: tiles and badges inside the row stay visible on its new colour */
+[data-press='row']:active:not(:disabled) { background-color: var(--secondary); --muted: var(--card); }
+/* the light amounts are below 4.5:1 on the darker colour */
+html:not(.dark) [data-press='row']:active { --income: #0c6f56; --expense: #b23a27; }
+
 /* A list or calendar left open in a bottom sheet that is closing would stay behind in mid-air */
 body:has([data-sheet-body][inert]) [data-radix-popper-content-wrapper] { display: none; }
 
@@ -180,6 +196,8 @@ body:has([data-sheet-body][inert]) [data-radix-popper-content-wrapper] { display
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+  :is(button, a[href], [role='button']):active:not(:disabled, [aria-disabled='true'], [data-press], :has(:is(button, a[href], [role='button']):active)),
+  [data-press='card']:has(> [data-press-area]:active) { scale: none; filter: brightness(0.94); }
   /* !important: the rules above are more specific */
   ::view-transition-group(*) { animation-duration: 120ms !important; }
   ::view-transition-old(root) { animation: 120ms ease page-fade-out both !important; mix-blend-mode: plus-lighter !important; }

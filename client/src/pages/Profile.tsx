@@ -29,7 +29,7 @@ type SheetName = 'profile' | 'password' | 'token' | null;
 
 function Row({ icon: Icon, title, subtitle, onClick }: { icon: typeof Pencil; title: string; subtitle?: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="flex w-full items-center gap-3 py-3 text-left focus-visible:outline-2 focus-visible:outline-ring">
+    <button type="button" onClick={onClick} data-press="row" className="flex w-full active:shadow-[-12px_0_0_var(--secondary),12px_0_0_var(--secondary)] items-center gap-3 py-3 text-left focus-visible:outline-2 focus-visible:outline-ring">
       <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-[14px] bg-muted"><Icon className="size-5" /></span>
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-semibold">{title}</span>
