@@ -60,6 +60,8 @@ regression suite `app.e2e.ts`.
 | T17 | Offline: open a row of the list, Edit, Delete; then online again | The row is shown; Edit and Delete say that they failed; the page picks up a change made elsewhere. The Offline badge is clear of Edit and of the refresh spinner |
 | T18 | Every refresh fails: edit the amount, then the title; reload; Back | Both saves show at once, the second keeps the first; the reload starts from the saved values; one Back leaves |
 | T19 | Fill the Add form, go offline, save, go online | The list shows the row by itself, once; it is sent once, and the list asked for once, after that |
+| T20 | The server saves an offline transaction, but the app is closed before the answer arrives; open it again | One row, the balance moves once, both requests carry the same id, the queue is empty |
+| T21 | Sign out while an offline transaction is being sent, and sending fails | Login page, no error, empty queue; the next user sends nothing |
 
 ## Wallets & categories (`wallets.e2e.ts`)
 | ID | Scenario | Expected |

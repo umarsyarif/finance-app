@@ -27,7 +27,8 @@ axiosInstance.interceptors.response.use(
         await axiosInstance.get('/api/auth/refresh');
         return axiosInstance(originalRequest);
       } catch (refreshError) {
-        // Session is gone: drop the previous user's cached data from this device
+        // Session is gone: drop the previous user's cached data from this device. Changes that were not sent stay:
+        // each belongs to its user, and is sent when that user signs in again.
         localStorage.removeItem('finance-app-offline-data');
         if (!['/login', '/register'].includes(window.location.pathname)) {
           window.location.href = '/login';

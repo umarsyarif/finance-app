@@ -8,7 +8,7 @@ import type { Transaction } from '@/components/finance/transactions-list';
 
 vi.mock('@/lib/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), defaults: {} } }));
 vi.mock('@/services/biometric.service', () => ({ biometricService: { isSupported: async () => false, isEnabled: () => false } }));
-vi.mock('@/hooks/use-offline', () => ({ clearOfflineStorage: vi.fn() }));
+vi.mock('@/hooks/use-offline', () => ({ clearOfflineStorage: vi.fn(), setQueueOwner: vi.fn() }));
 vi.mock('@/services/secure-storage.service', () => ({ secureStorage: { clear: vi.fn() } }));
 // Real push.service: no service worker registration at all
 vi.stubGlobal('navigator', { ...navigator, userAgent: 'x', serviceWorker: { getRegistration: () => Promise.resolve(undefined), ready: new Promise(() => {}) } });

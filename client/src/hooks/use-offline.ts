@@ -16,6 +16,8 @@ interface UseOfflineReturn {
 }
 
 export interface PendingChange {
+  id: string; // sent along, so that sending it again after a lost answer does not save it twice
+  userId: string;
   type: 'CREATE_TRANSACTION';
   payload: Record<string, unknown>;
 }
@@ -27,6 +29,7 @@ const PENDING_CHANGES_KEY = 'finance-app-pending-changes';
 export const CHANGES_SYNCED = 'finance-app:changes-synced';
 
 let syncing: Promise<boolean> | undefined;
+let owner: string | null = null; // whose changes are queued and sent
 
 function readOfflineStorage(): OfflineData {
   try {
@@ -36,18 +39,41 @@ function readOfflineStorage(): OfflineData {
   }
 }
 
-// Remove everything this device cached for the signed-in user (call on logout / session loss)
+function readQueue(): PendingChange[] {
+  try {
+    return JSON.parse(localStorage.getItem(PENDING_CHANGES_KEY) || '[]') || [];
+  } catch {
+    return [];
+  }
+}
+
+function writeQueue(queue: PendingChange[]) {
+  if (queue.length === 0) localStorage.removeItem(PENDING_CHANGES_KEY);
+  else localStorage.setItem(PENDING_CHANGES_KEY, JSON.stringify(queue));
+}
+
+// Call before the app shows a signed-in user: it starts sending as soon as it mounts
+export function setQueueOwner(userId: string | null) {
+  owner = userId;
+  if (!userId) return;
+  // v1.2.0 and older queued changes without an id or a user
+  const queue = readQueue();
+  if (queue.some((c) => !c.userId)) {
+    writeQueue(queue.map((c) => (c.userId ? c : { ...c, id: crypto.randomUUID(), userId })));
+  }
+}
+
+// Remove everything this device cached for the signed-in user (call on logout, before setQueueOwner(null))
 export function clearOfflineStorage() {
   localStorage.removeItem(OFFLINE_STORAGE_KEY);
   // ponytail: unsynced offline writes are dropped too; they belong to the user who is leaving
-  localStorage.removeItem(PENDING_CHANGES_KEY);
+  writeQueue(readQueue().filter((c) => c.userId !== owner));
 }
 
 // Queue a write made while offline; it is replayed by syncPendingChanges when back online
-export function queuePendingChange(change: PendingChange) {
-  const pending: PendingChange[] = JSON.parse(localStorage.getItem(PENDING_CHANGES_KEY) || '[]');
-  pending.push(change);
-  localStorage.setItem(PENDING_CHANGES_KEY, JSON.stringify(pending));
+export function queuePendingChange(change: Pick<PendingChange, 'type' | 'payload'>) {
+  if (!owner) return;
+  writeQueue([...readQueue(), { ...change, id: crypto.randomUUID(), userId: owner }]);
 }
 
 // Sends the queue. Several components ask for it; they share one run, or a change would be sent twice.
@@ -57,34 +83,33 @@ export function syncPendingChanges(): Promise<boolean> {
   return syncing;
 }
 
+// A change leaves the queue only once the server has it. The queue is read again for every change: while one is on
+// its way the app may be closed, the user may sign out, and more may be added.
 async function sendPendingChanges(): Promise<boolean> {
-  // Take the queue up front so writes queued during the sync are kept
-  const pendingChanges: PendingChange[] = JSON.parse(
-    localStorage.getItem(PENDING_CHANGES_KEY) || '[]'
-  );
-  if (pendingChanges.length === 0) return false;
-  localStorage.removeItem(PENDING_CHANGES_KEY);
-
-  const failed: PendingChange[] = [];
-  for (const change of pendingChanges) {
+  const startedBy = owner;
+  const tried = new Set<string>();
+  let sent = false;
+  for (;;) {
+    const change = readQueue().find((c) => c.userId === owner && !tried.has(c.id));
+    if (!change) break;
+    tried.add(change.id);
     try {
-      if (change.type === 'CREATE_TRANSACTION') {
-        await axios.post('/api/transactions', change.payload);
-      }
+      await axios.post('/api/transactions', { ...change.payload, id: change.id });
+      sent = true;
+      writeQueue(readQueue().filter((c) => c.id !== change.id));
     } catch {
-      failed.push(change);
+      // Stays in the queue
     }
   }
+  if (tried.size === 0) return false;
 
-  if (failed.length === 0) {
-    toast.success('All changes synced successfully!');
-  } else {
-    failed.forEach(queuePendingChange);
-    toast.error(`Failed to sync ${failed.length} change(s). Will retry later.`);
+  if (owner && owner === startedBy) {
+    const failed = readQueue().filter((c) => tried.has(c.id)).length;
+    if (failed === 0) toast.success('All changes synced successfully!');
+    else toast.error(`Failed to sync ${failed} change(s). Will retry later.`);
   }
-  if (failed.length === pendingChanges.length) return false;
-  window.dispatchEvent(new Event(CHANGES_SYNCED));
-  return true;
+  if (sent) window.dispatchEvent(new Event(CHANGES_SYNCED));
+  return sent;
 }
 
 export function useOffline(): UseOfflineReturn {

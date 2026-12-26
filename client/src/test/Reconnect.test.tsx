@@ -3,7 +3,7 @@ import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import axios from '@/lib/axios';
 import { AppLayout, useAppShell } from '@/components/app-layout';
-import { queuePendingChange } from '@/hooks/use-offline';
+import { queuePendingChange, setQueueOwner } from '@/hooks/use-offline';
 import { useStats } from '@/hooks/use-stats';
 import { useTransactions } from '@/hooks/use-transactions';
 
@@ -34,6 +34,7 @@ beforeEach(() => {
   const store = new Map<string, string>(); // Node 25's own localStorage shadows jsdom's
   vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) });
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+  setQueueOwner('u1');
   rows = ['Lunch'];
   calls = [];
   vi.mocked(axios.get).mockImplementation(async (url) => {

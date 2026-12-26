@@ -5,7 +5,7 @@ import { AxiosError } from 'axios';
 import { biometricService } from '@/services/biometric.service';
 import { secureStorage } from '@/services/secure-storage.service';
 import { unsubscribePush } from '@/services/push.service';
-import { clearOfflineStorage } from '@/hooks/use-offline';
+import { clearOfflineStorage, setQueueOwner } from '@/hooks/use-offline';
 import { deletedIds, savedRows } from '@/hooks/use-transactions';
 import { leaveSheets } from '@/lib/sheet-history';
 
@@ -56,6 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Check for existing cookie session
       try {
         const response = await axios.get('/api/users/me');
+        setQueueOwner(response.data.data.user.id);
         setUser(response.data.data.user);
       } catch {
         setUser(null);
@@ -81,6 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await axios.post('/api/auth/login', { email, password, rememberMe: true });
       const userResponse = await axios.get('/api/users/me');
       forgetChanges();
+      setQueueOwner(userResponse.data.data.user.id);
       setUser(userResponse.data.data.user);
     } catch (error: unknown) {
       if (error instanceof AxiosError) {
@@ -96,6 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await axios.post('/api/auth/register', { name, email, password, passwordConfirm });
       const userResponse = await axios.get('/api/users/me');
       forgetChanges();
+      setQueueOwner(userResponse.data.data.user.id);
       setUser(userResponse.data.data.user);
     } catch (error) {
       if (error instanceof AxiosError) {
@@ -114,6 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       secureStorage.clear();
       clearOfflineStorage();
+      setQueueOwner(null);
       forgetChanges();
       // The redirect to the login page would land on the history entry of a sheet that is still open
       leaveSheets(() => setUser(null));

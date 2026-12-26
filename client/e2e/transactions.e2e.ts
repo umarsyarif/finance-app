@@ -1,5 +1,5 @@
-// Scenarios T1–T19 (see SCENARIOS.md)
-import { type Page } from '@playwright/test';
+// Scenarios T1–T21 (see SCENARIOS.md)
+import { type BrowserContext, type Page, type Request } from '@playwright/test';
 import { test, expect, api, signUp, seedWallet, seedCategory, seedTx, walletBalance, prevMonth, nextMonth, thisMonth, row, listRow, pushedPage as details, backButton, card, fillTransaction, saveButton, openAddSheet } from './helpers';
 
 const monthLabel = (offset: number) => {
@@ -438,4 +438,73 @@ test('T19 a transaction added offline appears after the reconnect, exactly once'
   await expect(row(page, 'Coffee')).toHaveCount(1);
   expect(sent).toEqual(['POST', 'GET']);
   expect(await walletBalance(page, wallet)).toBe(87500);
+});
+
+async function addOffline(page: Page, context: BrowserContext, title: string) {
+  const sheet = await openAddSheet(page);
+  await fillTransaction(sheet, { amount: '500', title, category: 'Food' });
+  await context.setOffline(true);
+  await saveButton(sheet).click();
+  await expect(sheet).toHaveCount(0);
+}
+const queue = (page: Page) => page.evaluate(() => localStorage.getItem('finance-app-pending-changes'));
+const isCreate = (r: Request) => r.method() === 'POST' && new URL(r.url()).pathname === '/api/transactions';
+
+test('T20 closing the app while an offline transaction is being sent', async ({ page, context }) => {
+  const { wallet } = await setup(page, 't20');
+  await addOffline(page, context, 'Coffee');
+  const sent: string[] = [];
+  page.on('request', (r) => { if (isCreate(r)) sent.push(r.postDataJSON().id); });
+
+  // The server saves it, but the app is closed before the answer arrives
+  let saved = () => {};
+  const reachedServer = new Promise<void>((r) => { saved = r; });
+  await page.route('**/api/transactions', async (route) => {
+    if (!isCreate(route.request())) return route.fallback();
+    await route.fetch();
+    saved();
+  });
+  await context.setOffline(false);
+  await reachedServer;
+  expect(await queue(page)).toContain('Coffee');
+  await page.unroute('**/api/transactions');
+  await page.reload();
+
+  await expect(row(page, 'Coffee')).toBeVisible();
+  await expect.poll(() => queue(page)).toBeNull();
+  await expect(row(page, 'Coffee')).toHaveCount(1);
+  expect(await walletBalance(page, wallet)).toBe(87500);
+  expect(sent).toHaveLength(2);
+  expect(sent[0]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(sent[1]).toBe(sent[0]);
+});
+
+test('T21 signing out while an offline transaction is being sent', async ({ page, context }) => {
+  await setup(page, 't21');
+  await addOffline(page, context, 'Coffee');
+
+  let fail = () => {};
+  const failed = new Promise<void>((r) => { fail = r; });
+  let sent = 0;
+  await page.route('**/api/transactions', async (route) => {
+    if (!isCreate(route.request())) return route.fallback();
+    sent += 1;
+    await failed;
+    await route.abort();
+  });
+  await context.setOffline(false);
+  await expect.poll(() => sent).toBe(1);
+  await page.getByRole('link', { name: 'Profile' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/login/);
+  fail();
+  await page.waitForTimeout(500);
+  await expect(page.getByText(/Failed to sync/)).toHaveCount(0);
+  expect(await queue(page)).toBeNull();
+
+  await signUp(page, 't21b');
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(sent).toBe(1);
 });
