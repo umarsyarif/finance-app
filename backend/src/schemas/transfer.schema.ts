@@ -14,9 +14,13 @@ const body = object({
 
 const params = object({ transferId: string() });
 
-export const createTransferSchema = object({ body });
+// Made by the client, so that a repeat after a lost answer is not saved twice
+const createBody = body.extend({ id: string().uuid('Invalid id').optional() });
+
+export const createTransferSchema = object({ body: createBody });
 export const updateTransferSchema = object({ params, body });
 export const transferParamsSchema = object({ params });
 
 export type TransferBody = TypeOf<typeof body>;
+export type CreateTransferBody = TypeOf<typeof createBody>;
 export type TransferParams = TypeOf<typeof params>;

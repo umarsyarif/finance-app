@@ -5,6 +5,7 @@
 process.env.TZ = 'Asia/Seoul';
 jest.setTimeout(30000);
 
+import { randomUUID } from 'crypto';
 import request from 'supertest';
 import app, { ready } from '../src/app';
 import prisma from '../src/middleware/prismaMiddleware';
@@ -15,10 +16,10 @@ const run = Date.now();
 const emails: string[] = [];
 type Agent = ReturnType<typeof request.agent>;
 
-async function newUser(tag: string): Promise<Agent> {
+async function newUser(tag: string, target: Parameters<typeof request.agent>[0] = app): Promise<Agent> {
   const email = `xfer-${tag}-${run}@example.test`;
   emails.push(email);
-  const agent = request.agent(app);
+  const agent = request.agent(target);
   const res = await agent
     .post('/api/auth/register')
     .send({ name: tag, email, password: 'password123', passwordConfirm: 'password123' });
@@ -224,6 +225,77 @@ describe('transfers API', () => {
 
   it('requires a session', async () => {
     expect((await request(app).post('/api/transfers').send({})).status).toBe(401);
+  });
+});
+
+describe('a transfer with an id made by the client', () => {
+  // Kept open: supertest closes a server of its own after the first answer, and cuts off requests sent in parallel
+  const server = app.listen(0);
+  let u: Agent;
+  let id: string;
+  let from: string;
+  let to: string;
+  const post = (extra: object, agent = u) =>
+    agent.post('/api/transfers').send({ fromWalletId: from, toWalletId: to, amountSent: 1_000, date: when, ...extra });
+  const count = async () => (await u.get(`/api/transactions?walletId=${from}`)).body.data.pagination.total;
+
+  beforeAll(async () => {
+    u = await newUser('id', server);
+  });
+  beforeEach(async () => {
+    id = randomUUID();
+    from = await wallet(u, 'KRW', 10_000);
+    to = await wallet(u, 'KRW', 0);
+  });
+  afterAll(() => {
+    server.close();
+  });
+
+  it('uses the id it is given', async () => {
+    const res = await post({ id });
+    expect(res.status).toBe(201);
+    expect(res.body.data.transfer.id).toBe(id);
+  });
+
+  it('a repeat returns the saved transfer and moves both balances once', async () => {
+    await post({ id, note: 'Rent' });
+    await u.patch(`/api/transfers/${id}`).send({ fromWalletId: from, toWalletId: to, amountSent: 2_000, date: when, note: 'Rent 2' });
+    const again = await post({ id, note: 'Rent' });
+    expect(again.status).toBe(201);
+    expect(again.body.data.transfer).toMatchObject({ id, note: 'Rent 2', from: { amount: 2_000 } });
+    expect(await count()).toBe(1);
+    expect(await balanceOf(u, from)).toBe(8_000);
+    expect(await balanceOf(u, to)).toBe(2_000);
+  });
+
+  it('five at the same time save one', async () => {
+    const all = await Promise.all(Array.from({ length: 5 }, () => post({ id })));
+    expect(all.map((r) => r.status)).toEqual([201, 201, 201, 201, 201]);
+    expect(await count()).toBe(1);
+    expect(await balanceOf(u, from)).toBe(9_000);
+    expect(await balanceOf(u, to)).toBe(1_000);
+  });
+
+  it("another user's id is refused, reveals nothing and moves nothing", async () => {
+    await post({ id });
+    const other = await newUser('id-other', server);
+    const [a, b] = [await wallet(other, 'KRW', 500), await wallet(other, 'KRW', 0)];
+    const res = await post({ id, fromWalletId: a, toWalletId: b, amountSent: 100 }, other);
+    expect(res.status).toBe(409);
+    expect(res.body.message).toBe('This id is already in use');
+    expect(res.body).not.toHaveProperty('data');
+    expect(await balanceOf(other, a)).toBe(500);
+  });
+
+  it('rejects an id that is not a UUID', async () => {
+    expect((await post({ id: 'x' })).status).toBe(400);
+  });
+
+  it('works without an id, and an update ignores one', async () => {
+    const saved = (await post({})).body.data.transfer.id;
+    const res = await u.patch(`/api/transfers/${saved}`).send({ id, fromWalletId: from, toWalletId: to, amountSent: 1_000, date: when });
+    expect(res.status).toBe(200);
+    expect(res.body.data.transfer.id).toBe(saved);
   });
 });
 

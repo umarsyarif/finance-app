@@ -1,13 +1,21 @@
 import { Request, Response, NextFunction } from 'express';
-import type { TransferBody, TransferParams } from '../schemas/transfer.schema';
+import AppError from '../utils/appError';
+import type { CreateTransferBody, TransferBody, TransferParams } from '../schemas/transfer.schema';
 import { createTransfer, findTransfer, updateTransfer, deleteTransfer } from '../services/transfer.service';
 
-export const createTransferHandler = async (req: Request<{}, {}, TransferBody>, res: Response, next: NextFunction) => {
+export const createTransferHandler = async (req: Request<{}, {}, CreateTransferBody>, res: Response, next: NextFunction) => {
   try {
     const transfer = await createTransfer(res.locals.user.id, req.body);
     res.status(201).json({ status: 'success', data: { transfer } });
-  } catch (err) {
-    next(err);
+  } catch (err: any) {
+    if (err.code !== 'P2002') return next(err);
+    // The id is the only unique column: this transfer was saved before and its answer got lost
+    try {
+      const transfer = await findTransfer(res.locals.user.id, req.body.id!);
+      res.status(201).json({ status: 'success', data: { transfer } });
+    } catch (lookupErr) {
+      next(lookupErr instanceof AppError ? new AppError(409, 'This id is already in use') : lookupErr);
+    }
   }
 };
 

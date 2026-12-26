@@ -1,6 +1,6 @@
 import prisma, { applyBalanceOnCreate, applyBalanceOnDelete, applyBalanceOnUpdate } from '../middleware/prismaMiddleware';
 import AppError from '../utils/appError';
-import type { TransferBody } from '../schemas/transfer.schema';
+import type { CreateTransferBody, TransferBody } from '../schemas/transfer.schema';
 
 export const TRANSFER_OUT = 'transfer-out';
 export const TRANSFER_IN = 'transfer-in';
@@ -45,10 +45,10 @@ function view(t: Loaded) {
   return { id: t.id, date: t.date, note: t.note, from: side(TRANSFER_OUT), to: side(TRANSFER_IN) };
 }
 
-export const createTransfer = (userId: string, input: TransferBody) =>
+export const createTransfer = (userId: string, input: CreateTransferBody) =>
   prisma.$transaction(async (tx) => {
     const { note, date, rows } = await resolve(tx, userId, input);
-    const transfer = await tx.transfer.create({ data: { userId, date, note } });
+    const transfer = await tx.transfer.create({ data: { id: input.id, userId, date, note } });
     for (const row of rows) {
       await tx.transaction.create({ data: { ...row, transferId: transfer.id } });
       await applyBalanceOnCreate(tx, row);
