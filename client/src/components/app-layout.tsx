@@ -9,6 +9,7 @@ import { AddTransactionSheet } from './finance/add-transaction-sheet';
 import { RefreshCw } from 'lucide-react';
 import { secureStorage } from '@/services/secure-storage.service';
 import { parentOf, PUSHED_TITLE, type Background } from '@/hooks/use-app-navigate';
+import { CHANGES_SYNCED, syncPendingChanges } from '@/hooks/use-offline';
 import { PULL_THRESHOLD, usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { checkForAppUpdate } from '@/lib/app-update';
 import { pageCommitted } from '@/lib/page-transition';
@@ -21,7 +22,7 @@ export interface AppShellContext {
   // Currency shown on Home (raw; resolve with resolveCurrency)
   selectedCurrency?: string;
   setSelectedCurrency: (currency: string) => void;
-  // Bumped after anything is saved (Add sheet, Wallets, Bills, ...), so every mounted page refetches
+  // Bumped after anything is saved (Add sheet, Wallets, Bills, ...) and after a reconnect, so every mounted page refetches
   dataVersion: number;
   notifyDataChanged: () => void;
 }
@@ -103,6 +104,16 @@ export function AppLayout({ tabs, pushed }: { tabs: React.ReactNode; pushed: Rea
   const [selectedCurrency, setSelectedCurrency] = usePersisted('selected_currency');
   const [dataVersion, setDataVersion] = useState(0);
   const notifyDataChanged = () => setDataVersion((v) => v + 1);
+  // Mounted pages refetch after a reconnect, but not before what was added offline has been sent
+  useEffect(() => {
+    const reconnected = () => { syncPendingChanges().catch(() => false).then((synced) => { if (!synced) notifyDataChanged(); }); };
+    window.addEventListener('online', reconnected);
+    window.addEventListener(CHANGES_SYNCED, notifyDataChanged);
+    return () => {
+      window.removeEventListener('online', reconnected);
+      window.removeEventListener(CHANGES_SYNCED, notifyDataChanged);
+    };
+  }, []);
   // Pull down at the top of any page: refetch everything and pick up a newly deployed version
   const { pull, refreshing } = usePullToRefresh(async () => {
     notifyDataChanged();

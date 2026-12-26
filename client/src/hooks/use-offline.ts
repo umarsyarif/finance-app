@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
 import axios from '@/lib/axios';
 
@@ -13,7 +13,6 @@ interface UseOfflineReturn {
   saveOfflineData: (key: string, data: any) => void;
   getOfflineData: (key: string) => any;
   clearOfflineData: () => void;
-  syncPendingChanges: () => Promise<void>;
 }
 
 export interface PendingChange {
@@ -24,7 +23,10 @@ export interface PendingChange {
 const OFFLINE_STORAGE_KEY = 'finance-app-offline-data';
 const PENDING_CHANGES_KEY = 'finance-app-pending-changes';
 
-let isSyncing = false;
+// Heard on window after queued changes have reached the server: lists loaded before that lack them
+export const CHANGES_SYNCED = 'finance-app:changes-synced';
+
+let syncing: Promise<boolean> | undefined;
 
 function readOfflineStorage(): OfflineData {
   try {
@@ -48,15 +50,46 @@ export function queuePendingChange(change: PendingChange) {
   localStorage.setItem(PENDING_CHANGES_KEY, JSON.stringify(pending));
 }
 
+// Sends the queue. Several components ask for it; they share one run, or a change would be sent twice.
+// True if anything reached the server.
+export function syncPendingChanges(): Promise<boolean> {
+  syncing ??= sendPendingChanges().finally(() => { syncing = undefined; });
+  return syncing;
+}
+
+async function sendPendingChanges(): Promise<boolean> {
+  // Take the queue up front so writes queued during the sync are kept
+  const pendingChanges: PendingChange[] = JSON.parse(
+    localStorage.getItem(PENDING_CHANGES_KEY) || '[]'
+  );
+  if (pendingChanges.length === 0) return false;
+  localStorage.removeItem(PENDING_CHANGES_KEY);
+
+  const failed: PendingChange[] = [];
+  for (const change of pendingChanges) {
+    try {
+      if (change.type === 'CREATE_TRANSACTION') {
+        await axios.post('/api/transactions', change.payload);
+      }
+    } catch {
+      failed.push(change);
+    }
+  }
+
+  if (failed.length === 0) {
+    toast.success('All changes synced successfully!');
+  } else {
+    failed.forEach(queuePendingChange);
+    toast.error(`Failed to sync ${failed.length} change(s). Will retry later.`);
+  }
+  if (failed.length === pendingChanges.length) return false;
+  window.dispatchEvent(new Event(CHANGES_SYNCED));
+  return true;
+}
+
 export function useOffline(): UseOfflineReturn {
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [offlineData, setOfflineData] = useState<OfflineData | null>(null);
-
-  const syncRef = useRef<() => Promise<void>>(undefined);
-
-  useEffect(() => {
-    syncRef.current = syncPendingChanges;
-  });
 
   useEffect(() => {
     const savedData = localStorage.getItem(OFFLINE_STORAGE_KEY);
@@ -71,7 +104,7 @@ export function useOffline(): UseOfflineReturn {
     const handleOnline = () => {
       setIsOnline(true);
       toast.success('Back online! Syncing data...');
-      syncRef.current?.();
+      syncPendingChanges();
     };
 
     const handleOffline = () => {
@@ -80,7 +113,7 @@ export function useOffline(): UseOfflineReturn {
     };
 
     if (navigator.onLine) {
-      syncRef.current?.();
+      syncPendingChanges();
     }
 
     window.addEventListener('online', handleOnline);
@@ -106,48 +139,12 @@ export function useOffline(): UseOfflineReturn {
     clearOfflineStorage();
   }, []);
 
-  const syncPendingChanges = useCallback(async () => {
-    // Several components use this hook; only one sync may run at a time
-    if (isSyncing) return;
-    isSyncing = true;
-
-    try {
-      // Take the queue up front so writes queued during the sync are kept
-      const pendingChanges: PendingChange[] = JSON.parse(
-        localStorage.getItem(PENDING_CHANGES_KEY) || '[]'
-      );
-      if (pendingChanges.length === 0) return;
-      localStorage.removeItem(PENDING_CHANGES_KEY);
-
-      const failed: PendingChange[] = [];
-      for (const change of pendingChanges) {
-        try {
-          if (change.type === 'CREATE_TRANSACTION') {
-            await axios.post('/api/transactions', change.payload);
-          }
-        } catch {
-          failed.push(change);
-        }
-      }
-
-      if (failed.length === 0) {
-        toast.success('All changes synced successfully!');
-      } else {
-        failed.forEach(queuePendingChange);
-        toast.error(`Failed to sync ${failed.length} change(s). Will retry later.`);
-      }
-    } finally {
-      isSyncing = false;
-    }
-  }, []);
-
   return {
     isOnline,
     offlineData,
     saveOfflineData,
     getOfflineData,
-    clearOfflineData,
-    syncPendingChanges
+    clearOfflineData
   };
 }
 

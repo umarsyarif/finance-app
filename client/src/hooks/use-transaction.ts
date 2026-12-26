@@ -44,11 +44,7 @@ export function useTransaction(id: string, initial: Transaction | undefined, ref
       }
     };
     load();
-    window.addEventListener('online', load);
-    return () => {
-      latestRequest.current++; // eslint-disable-line react-hooks/exhaustive-deps -- a counter, not a node
-      window.removeEventListener('online', load);
-    };
+    return () => { latestRequest.current++; }; // eslint-disable-line react-hooks/exhaustive-deps -- a counter, not a node
   }, [id, refreshKey]);
 
   const showSaved = (saved: Transaction) => {

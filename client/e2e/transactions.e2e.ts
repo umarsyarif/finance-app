@@ -1,4 +1,4 @@
-// Scenarios T1–T18 (see SCENARIOS.md)
+// Scenarios T1–T19 (see SCENARIOS.md)
 import { type Page } from '@playwright/test';
 import { test, expect, api, signUp, seedWallet, seedCategory, seedTx, walletBalance, prevMonth, nextMonth, thisMonth, row, listRow, pushedPage as details, backButton, card, fillTransaction, saveButton, openAddSheet } from './helpers';
 
@@ -412,4 +412,30 @@ test('T18 a save shows at once although the refresh fails; the next edit and a r
   await page.goBack(); // no entry was added
   await expect(page).toHaveURL(/\/transactions$/);
   await expect(details(page)).toHaveCount(0);
+});
+
+test('T19 a transaction added offline appears after the reconnect, exactly once', async ({ page, context }) => {
+  const { wallet } = await setup(page, 't19');
+  await expect(row(page, 'Lunch')).toBeVisible();
+  const sheet = await openAddSheet(page);
+  await fillTransaction(sheet, { amount: '500', title: 'Coffee', category: 'Food' });
+  await context.setOffline(true);
+  await saveButton(sheet).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByText('Saved offline. It will sync when you are back online.')).toBeVisible();
+  await expect(row(page, 'Coffee')).toHaveCount(0);
+
+  const sent: string[] = [];
+  page.on('request', (r) => {
+    const { pathname, searchParams } = new URL(r.url());
+    // The list itself; a wallet card asks for up to 1000
+    if (pathname === '/api/transactions' && (r.method() === 'POST' || searchParams.get('limit') === '100')) sent.push(r.method());
+  });
+  await context.setOffline(false);
+  await expect(row(page, 'Coffee')).toBeVisible();
+  await expect(card(page, 'Daily')).toContainText('₩87,500');
+  await page.waitForTimeout(500);
+  await expect(row(page, 'Coffee')).toHaveCount(1);
+  expect(sent).toEqual(['POST', 'GET']);
+  expect(await walletBalance(page, wallet)).toBe(87500);
 });
