@@ -9,13 +9,15 @@ export const groupDigits = (amount: string): string => {
 
 const wholeDigits = (text: string) => text.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
 
-/** A pasted amount in any notation, without its decimals; '' when it holds no digit */
+/** The first amount in a pasted text, in any notation, without its decimals; '' when it holds no digit */
 export function parsePasted(text: string): string {
-  const amount = text.replace(/[^\d.,]/g, '').replace(/^[.,]+|[.,]+$/g, '');
+  // "48 500" is one number, "48,500 200" is two
+  const amount = (text.match(/\d{1,3}(?:\s\d{3})+(?!\d)(?:[.,]\d+)?|\d[\d.,]*/)?.[0] ?? '').replace(/\s|[.,]+$/g, '');
   const last = Math.max(amount.lastIndexOf('.'), amount.lastIndexOf(','));
   const both = amount.includes('.') && amount.includes(',');
-  // The last separator starts decimals when it is the second kind ("1.000,00") or no three digits follow ("48.5")
-  const decimals = last !== -1 && (both || amount.length - last - 1 !== 3);
+  // The last separator starts decimals when it is the second kind ("1.000,00"), when no three digits follow ("48.5"),
+  // or when more than three come before the first one ("48500.000")
+  const decimals = last !== -1 && (both || amount.length - last - 1 !== 3 || /^\d{4}/.test(amount));
   return wholeDigits(decimals ? amount.slice(0, last) : amount);
 }
 
