@@ -49,8 +49,8 @@ regression suite `app.e2e.ts`.
 | T2 | The page contains no placeholder/debug text | Only real transaction data |
 | T3 | Edit amount and title | The page, the list and the wallet card update; persisted |
 | T4 | Edit category from expense to income category | Balance moves accordingly |
-| T5 | Delete with confirmation | Back on the list; row gone, balance restored |
-| T6 | Cancel delete | The page and the row stay |
+| T5 | Delete, one tap | Back on the list; row gone, balance restored |
+| T6 | Delete, then Undo | The row is back with its title, note, category and time; the balance is right on the page and on the server; Undo is at least 44px |
 | T7 | Navigate to previous / next / future month | Correct month label; empty state for months with no data |
 | T8 | Month view only lists that month's rows | No rows from adjacent months |
 | T9 | Add with a note, then search a word only the note contains | The row is found; the note is not shown in the row |
@@ -58,7 +58,7 @@ regression suite `app.e2e.ts`.
 | T11 | Reload on the page, then Back | Transactions |
 | T12 | Open an existing id directly, an unknown one, and one that is not a UUID | The first is shown; the others say "This transaction no longer exists", with only Back, which works |
 | T13 | From the T10 list, edit the title, then Back | The new title at the same scroll position; the list never showed a skeleton, lost a row or moved |
-| T14 | Delete while the refresh of the list is slow; Forward; Back twice | The row is gone at once; the list is asked for once, the transaction not again; Forward says that it no longer exists; it had gone back once. The question was gone before the page slid away; focus is on the list's page |
+| T14 | Delete while the refresh of the list is slow; Forward; Back twice | The row is gone at once; the list is asked for once, the transaction not again; Forward says that it no longer exists; it had gone back once. Focus is on the list's page |
 | T15 | Open a Latest row on Home with Enter, then Back with the keyboard | The page is named after the transaction and has focus; Back returns focus to the row |
 | T16 | On the page: Edit, change the title, Back with each answer; then Back during a slow save | The question and the ignored Back work as on other pages, and the page stays; the next Back leaves it |
 | T17 | Offline: open a row of the list, Edit, Delete; then online again | The row is shown; Edit and Delete say that they failed; the page picks up a change made elsewhere. The Offline badge is clear of Edit and of the refresh spinner |
@@ -72,6 +72,8 @@ regression suite `app.e2e.ts`.
 | T26 | Scroll through two days with several rows | The day's header with its total stays at the top edge, no row shows through or beside it, and the next day's header replaces it |
 | T27 | Search, open a result, go back, close the search | The field, its text and the results are still there; closing brings the month back |
 | T28 | 101 transactions this month; search for the oldest | "Nothing matches." with Load more, which finds it |
+| T29 | The answer to an Undo is lost; Try again | One row, one balance change |
+| T30 | Dark theme: Undo without a connection; wait; connect; Try again | Messages are dark, and "You're offline" does not cover Undo; the failure says so and stays; then the row is back |
 
 ## Wallets & categories (`wallets.e2e.ts`)
 | ID | Scenario | Expected |
@@ -160,6 +162,7 @@ regression suite `app.e2e.ts`.
 | TR5 | Income/Expense filter chips | Transfer rows hidden; shown under All |
 | TR6 | The refresh hangs: edit the amounts, then the note | Both saves show at once; the second keeps the amounts |
 | TR7 | Type both amounts of a KRW to IDR transfer | Both show separators, and the rate line is right |
+| TR8 | Undo the delete of a KRW to IDR transfer | Both rows and both balances are back |
 
 ## Assets (`assets.e2e.ts`)
 `GET /api/assets` and the Binance connect PUT are mocked with `page.route` (the real ones call the internet); the lots endpoints are real.

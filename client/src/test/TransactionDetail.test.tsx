@@ -7,10 +7,12 @@ import axios from '@/lib/axios';
 import { AppLayout, useAppShell } from '@/components/app-layout';
 import type { Transaction } from '@/components/finance/transactions-list';
 import { deletedIds, savedRows } from '@/hooks/use-transactions';
+import { offerUndo } from '@/lib/undo-delete';
 import TransactionDetail from '@/pages/TransactionDetail';
 
 vi.mock('@/lib/axios', () => ({ default: { get: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+vi.mock('@/lib/undo-delete', () => ({ offerUndo: vi.fn() }));
 vi.mock('@/contexts/auth.context', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }));
 vi.mock('@/services/secure-storage.service', () => ({ secureStorage: { getItem: () => null, setItem: vi.fn() } }));
 vi.mock('@/components/finance/add-transaction-sheet', () => ({ AddTransactionSheet: () => null }));
@@ -73,8 +75,7 @@ const heading = () => page().getByRole('heading', { level: 1 });
 const button = (name: string) => page().getByRole('button', { name });
 const detail = (label: string) => page().getByText(label, { exact: true }).nextElementSibling?.textContent?.replace(/\u00a0/g, ' '); // "Rp 1" has a no-break space
 const settle = () => act(async () => {});
-const confirm = async (name = 'Delete transaction?') =>
-  act(async () => { fireEvent.click(within(await screen.findByRole('alertdialog', { name })).getByRole('button', { name: 'Delete' })); });
+const remove = (kind = 'transaction') => act(async () => { fireEvent.click(button(`Delete ${kind}`)); });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -147,8 +148,6 @@ describe('transaction page', () => {
     open(server);
     await settle();
     expect(heading()).toHaveTextContent('Eating out');
-    fireEvent.click(button('Delete transaction'));
-    expect(await screen.findByRole('alertdialog')).toHaveTextContent('"Eating out" will be removed');
     expect(document.body).not.toHaveTextContent('null');
   });
 
@@ -415,8 +414,7 @@ describe('transaction page', () => {
     vi.mocked(axios.delete).mockReturnValue(new Promise((resolve) => { done = () => resolve({}); }));
     open(lunch);
     await settle();
-    fireEvent.click(button('Delete transaction'));
-    await confirm();
+    await remove();
     act(() => raw(-1));
     act(() => raw(1));
     await settle();
@@ -430,19 +428,22 @@ describe('transaction page', () => {
   it.each([
     ['transaction', lunch, '/api/transactions/t1', ['t1']],
     ['transfer', transfer('INCOME'), '/api/transfers/x1', ['in', 'out']],
-  ])('delete calls the right route for a %s, then notifies and goes back', async (kind, row, url, gone) => {
+  ])('Delete asks nothing: it calls the right route for a %s, goes back and offers Undo', async (kind, row, url, gone) => {
     vi.mocked(axios.delete).mockResolvedValue({});
     server = row;
     open(row);
     await settle();
-    fireEvent.click(button(`Delete ${kind}`));
     server = failure(404);
-    await confirm(`Delete ${kind}?`);
+    await remove(kind);
+    expect(screen.queryByRole('alertdialog')).toBeNull(); // asks nothing
     await waitFor(() => expect(screen.queryByTestId('pushed-page')).toBeNull());
     expect(vi.mocked(axios.delete).mock.calls).toEqual([[url]]);
     expect(path()).toBe('/transactions');
     expect(screen.getByText('list version 1')).toBeInTheDocument();
     expect([...deletedIds].sort()).toEqual(gone); // the lists leave these out
+    expect(vi.mocked(offerUndo).mock.calls.map(([t]) => t.id)).toEqual([row.id]);
+    act(() => vi.mocked(offerUndo).mock.calls[0][1]()); // restored
+    expect(screen.getByText('list version 2')).toBeInTheDocument();
     expect(requests()).toHaveLength(1); // the page does not ask for it again while it leaves
 
     held = []; // the browser's Forward: at once, not after an answer
@@ -451,32 +452,53 @@ describe('transaction page', () => {
     expect(page().queryByRole('button', { name: 'Edit' })).toBeNull();
   });
 
-  it('a delete that completes after the user has gone back does not go back again', async () => {
+  it('a delete that completes after the user has gone back still offers Undo, and does not go back again', async () => {
     let done!: () => void;
     vi.mocked(axios.delete).mockReturnValue(new Promise((resolve) => { done = () => resolve({}); }));
     open(lunch);
     await settle();
-    fireEvent.click(button('Delete transaction'));
-    await confirm();
+    await remove();
     act(() => raw(-1));
     expect(path()).toBe('/transactions');
     await act(async () => { done(); await new Promise((r) => setTimeout(r, 300)); });
     expect(path()).toBe('/transactions');
     expect(screen.getByText('list version 1')).toBeInTheDocument();
+    expect(offerUndo).toHaveBeenCalledTimes(1);
+  });
+
+  it('a double tap on Delete sends one request', async () => {
+    vi.mocked(axios.delete).mockReturnValue(new Promise(() => {}));
+    open(lunch);
+    await settle();
+    await remove();
+    expect(button('Delete transaction')).toBeDisabled();
+    await remove();
+    expect(axios.delete).toHaveBeenCalledTimes(1);
+  });
+
+  it('a delete answered with 404 counts as deleted', async () => {
+    vi.mocked(axios.delete).mockRejectedValue(failure(404));
+    open(lunch);
+    await settle();
+    await remove();
+    await waitFor(() => expect(path()).toBe('/transactions'));
+    expect(toast.error).not.toHaveBeenCalled();
+    expect([...deletedIds]).toEqual(['t1']);
+    expect(offerUndo).toHaveBeenCalledTimes(1);
   });
 
   it('a failed delete keeps the page and shows the server message', async () => {
     vi.mocked(axios.delete).mockRejectedValueOnce(failure(409, 'Edit this in the transfer')).mockRejectedValueOnce(noConnection());
     open(lunch);
     await settle();
-    fireEvent.click(button('Delete transaction'));
-    await confirm();
+    await remove();
     expect(toast.error).toHaveBeenLastCalledWith('Edit this in the transfer');
-    await confirm();
+    await remove();
     expect(toast.error).toHaveBeenLastCalledWith("Couldn't delete this transaction. Try again.");
     expect(path()).toBe('/transactions/t1');
     expect(screen.getByText('list version 0')).toBeInTheDocument();
     expect(deletedIds.size).toBe(0);
+    expect(offerUndo).not.toHaveBeenCalled();
   });
 
   it('asks for exactly the id in the address', async () => {

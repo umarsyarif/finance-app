@@ -1,4 +1,4 @@
-// Scenarios T1–T28 (see SCENARIOS.md)
+// Scenarios T1–T30 (see SCENARIOS.md)
 import { type BrowserContext, type Page, type Request } from '@playwright/test';
 import { test, expect, api, signUp, seedWallet, seedCategory, seedTx, walletBalance, prevMonth, nextMonth, thisMonth, row, listRow, pushedPage as details, backButton, card, fillTransaction, saveButton, openAddSheet, openSearch, touchDrag } from './helpers';
 
@@ -15,6 +15,12 @@ async function setup(page: Page, tag: string) {
   const tx = await seedTx(page, wallet, food, 'Lunch', thisMonth(3, 13), 12000);
   await page.goto('/transactions');
   return { wallet, food, refund, tx };
+}
+
+async function deleteLunch(page: Page) {
+  await row(page, 'Lunch').click();
+  await details(page).getByRole('button', { name: 'Delete transaction' }).click();
+  await expect(details(page)).toHaveCount(0);
 }
 
 const editSheet = (page: Page) => page.getByRole('dialog', { name: 'Edit transaction' });
@@ -72,29 +78,31 @@ test('T4 switching to an income category moves the balance', async ({ page }) =>
   expect(await walletBalance(page, wallet)).toBe(112000);
 });
 
-test('T5 delete with confirmation removes the row and restores the balance', async ({ page }) => {
+test('T5 delete removes the row at once and restores the balance', async ({ page }) => {
   const { wallet } = await setup(page, 't5');
-  await row(page, 'Lunch').click();
-  await details(page).getByRole('button', { name: 'Delete transaction' }).click();
-  await page.getByRole('alertdialog', { name: 'Delete transaction?' }).getByRole('button', { name: 'Delete' }).click();
-
-  await expect(details(page)).toHaveCount(0);
+  await deleteLunch(page);
   await expect(row(page, 'Lunch')).toHaveCount(0);
   await expect(page.getByText('No transactions this month.')).toBeVisible();
   await expect(card(page, 'Daily')).toContainText('₩100,000');
   expect(await walletBalance(page, wallet)).toBe(100000);
 });
 
-test('T6 cancelling delete keeps the row', async ({ page }) => {
-  const { wallet } = await setup(page, 't6');
-  await row(page, 'Lunch').click();
-  await details(page).getByRole('button', { name: 'Delete transaction' }).click();
-  await page.getByRole('alertdialog', { name: 'Delete transaction?' }).getByRole('button', { name: 'Cancel' }).click();
+test('T6 Undo brings a deleted transaction back with everything it had', async ({ page }) => {
+  const { wallet, tx } = await setup(page, 't6');
+  await api(page, 'patch', `/api/transactions/${tx}`, { note: 'Gukbap' });
+  await page.reload();
+  await deleteLunch(page);
+  await expect(card(page, 'Daily')).toContainText('₩100,000');
+  const undo = page.getByRole('button', { name: 'Undo' });
+  const box = (await undo.boundingBox())!;
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  await undo.click();
 
-  await expect(details(page).getByRole('heading', { name: 'Lunch' })).toBeVisible();
-  await backButton(page).click();
-  await expect(details(page)).toHaveCount(0);
-  await expect(row(page, 'Lunch')).toBeVisible();
+  await expect(page.getByText('Restored')).toBeVisible();
+  await expect(card(page, 'Daily')).toContainText('₩88,000');
+  await row(page, 'Lunch').click();
+  for (const text of ['Gukbap', 'Food', 'Daily']) await expect(details(page).getByText(text, { exact: true })).toBeVisible();
+  await expect(details(page).getByText(/13:00/)).toBeVisible();
   expect(await walletBalance(page, wallet)).toBe(88000);
 });
 
@@ -270,23 +278,9 @@ test('T14 a deleted transaction is gone from the list before the list is refresh
     }
     await route.fallback();
   });
-  // What is still open (the question, its backdrop) when the page starts to slide away slides with it
-  await page.evaluate(() => {
-    const w = window as unknown as { open: number[] };
-    w.open = [];
-    new MutationObserver(() => {
-      if (document.documentElement.dataset.nav === 'pop') w.open.push(document.querySelectorAll('[role="alertdialog"], body > [data-state]').length);
-    }).observe(document.documentElement, { attributeFilter: ['data-nav'] });
-  });
   await details(page).getByRole('button', { name: 'Delete transaction' }).click();
-  // On a slow phone the question takes longer to close than any wait we could guess
-  const cpu = await page.context().newCDPSession(page);
-  await cpu.send('Emulation.setCPUThrottlingRate', { rate: 6 });
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
   await expect(details(page)).toHaveCount(0);
   await expect(page).toHaveURL(/\/transactions$/);
-  expect(await page.evaluate(() => (window as unknown as { open: number[] }).open)).toEqual([0]);
-  await cpu.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   await expect(page.getByRole('main')).toBeFocused(); // the row that had it is gone
   await expect(page.getByRole('main')).toHaveCSS('outline-style', 'none');
   await expect(row(page, 'Coffee')).toBeVisible();
@@ -375,9 +369,7 @@ test('T17 offline: a row of the list opens; Edit and Delete say that they failed
   await page.keyboard.press('Escape');
   await expect(editSheet(page)).toHaveCount(0);
   await details(page).getByRole('button', { name: 'Delete transaction' }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByText("Couldn't delete this transaction. Try again.")).toBeVisible();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
   await expect(details(page).getByRole('heading', { name: 'Lunch' })).toBeVisible();
 
   await api(page, 'patch', `/api/transactions/${tx}`, { description: 'Changed elsewhere' });
@@ -620,4 +612,38 @@ test('T28 a search that matches only a row not loaded yet offers Load more, whic
   await page.getByRole('button', { name: 'Load more' }).click();
   await expect(row(page, 'needle')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Load more' })).toHaveCount(0);
+});
+
+test('T29 an Undo whose answer is lost can be tried again, and saves one transaction', async ({ page }) => {
+  const { wallet } = await setup(page, 't29');
+  await deleteLunch(page);
+  await page.route('**/api/transactions', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    await route.fetch(); // saved
+    await route.abort();
+  }, { times: 1 });
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByText("Couldn't restore")).toBeVisible();
+  expect(await walletBalance(page, wallet)).toBe(88000);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText('Restored')).toBeVisible();
+  await expect(row(page, 'Lunch')).toHaveCount(1);
+  expect(await walletBalance(page, wallet)).toBe(88000);
+});
+
+test('T30 Undo without a connection says so, stays, and works once connected', async ({ page, context }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const { wallet } = await setup(page, 't30');
+  await deleteLunch(page);
+  await expect(page.locator('[data-sonner-toaster]')).toHaveAttribute('data-sonner-theme', 'dark');
+  await context.setOffline(true);
+  await expect(page.getByText(/^You're offline/)).toBeVisible(); // a newer message must not cover Undo
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByText('No connection to the server')).toBeVisible();
+  await page.waitForTimeout(6500); // longer than a message usually stays
+  await context.setOffline(false);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText('Restored')).toBeVisible();
+  await expect(row(page, 'Lunch')).toBeVisible();
+  expect(await walletBalance(page, wallet)).toBe(88000);
 });

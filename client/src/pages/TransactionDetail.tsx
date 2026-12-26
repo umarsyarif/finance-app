@@ -8,12 +8,12 @@ import { EditTransactionSheet } from '@/components/finance/edit-transaction-shee
 import { RowsCard, TransactionTile, counterpart, transactionTitle, type Transaction } from '@/components/finance/transactions-list';
 import { PillButton, PushedBar } from '@/components/page-header';
 import { Bone, CardSkeleton, Loading } from '@/components/skeletons';
-import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { useAuth } from '@/contexts/auth.context';
 import { PUSHED_TITLE, useAppNavigate } from '@/hooks/use-app-navigate';
 import { useTransaction } from '@/hooks/use-transaction';
 import { deletedIds, sidesOf } from '@/hooks/use-transactions';
 import { formatAmount, formatCurrency, formatDate } from '@/lib/format-utils';
+import { offerUndo } from '@/lib/undo-delete';
 import { cn } from '@/lib/utils';
 
 const messages = {
@@ -80,15 +80,14 @@ export default function TransactionDetail() {
   const { dataVersion, notifyDataChanged } = useAppShell();
   // What the Edit sheet was opened with: a newer version that arrives meanwhile must not touch the form
   const [editing, setEditing] = useState<Transaction | null>(null);
-  const [asking, setAsking] = useState(false); // "Delete transaction?" is open
   const [deleting, setDeleting] = useState(false); // stays true once deleted: the page is on its way out
-  const [deleted, setDeleted] = useState(false); // and the question is off the page
+  const [deleted, setDeleted] = useState(false);
   const { user } = useAuth();
   // The history outlives a session: Back may lead to a row that somebody else opened
   const tapped: Transaction | undefined = location.state?.transaction;
   const { transaction, status, showSaved } = useTransaction(id, tapped?.userId === user?.id ? tapped : undefined, dataVersion, deleting);
 
-  // Not sooner, or a picture of the question would slide away with the page. Never runs if the user has left already.
+  // An effect, because it never runs if the user has left already
   useEffect(() => { if (deleted) back(); }, [deleted]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A reload or Forward must not start from the row as it was before a save. The Edit sheet's own history entry is on
@@ -98,7 +97,6 @@ export default function TransactionDetail() {
     if (unremembered.current && remember({ transaction })) unremembered.current = false;
   }, [transaction, location]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const kind = transaction?.transferId ? 'transfer' : 'transaction';
   const edited = editing ?? transaction;
 
   const remove = async (t: Transaction) => {
@@ -106,14 +104,18 @@ export default function TransactionDetail() {
     try {
       await axios.delete(t.transferId ? `/api/transfers/${t.transferId}` : `/api/transactions/${t.id}`);
     } catch (error) {
-      setDeleting(false);
-      const message = isAxiosError(error) ? error.response?.data?.message : undefined;
-      toast.error(message || "Couldn't delete this transaction. Try again.");
-      return;
+      const response = isAxiosError(error) ? error.response : undefined;
+      // 404: gone already, for example when the answer to an earlier try got lost
+      if (response?.status !== 404) {
+        setDeleting(false);
+        toast.error(response?.data?.message || "Couldn't delete this transaction. Try again.");
+        return;
+      }
     }
     sidesOf(t).forEach((side) => deletedIds.add(side));
-    setAsking(false);
+    setDeleted(true);
     notifyDataChanged();
+    offerUndo(t, notifyDataChanged);
   };
 
   return (
@@ -131,19 +133,9 @@ export default function TransactionDetail() {
       {transaction ? (
         <div className="space-y-6">
           <Details transaction={transaction} />
-          <PillButton className="w-full justify-center text-expense" disabled={deleting} onClick={() => setAsking(true)}>
-            Delete {kind}
+          <PillButton className="w-full justify-center text-expense" disabled={deleting} onClick={() => remove(transaction)}>
+            Delete {transaction.transferId ? 'transfer' : 'transaction'}
           </PillButton>
-          <ConfirmationModal
-            isOpen={asking}
-            isLoading={deleting}
-            onClose={() => !deleting && setAsking(false)}
-            onClosed={() => deleting && setDeleted(true)}
-            onConfirm={() => remove(transaction)}
-            title={`Delete ${kind}?`}
-            description={transaction.transferId ? 'Both sides will be removed and both wallet balances updated.' : `"${transactionTitle(transaction)}" will be removed and the wallet balance updated.`}
-            confirmText="Delete"
-          />
         </div>
       ) : status === 'loading' || status === 'ready' ? (
         <>

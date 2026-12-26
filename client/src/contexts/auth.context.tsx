@@ -3,6 +3,7 @@ import { Loader2 } from 'lucide-react';
 import axios, { isSignedOut } from '@/lib/axios';
 import { PillButton } from '@/components/page-header';
 import { AxiosError } from 'axios';
+import { toast } from 'sonner';
 import { biometricService } from '@/services/biometric.service';
 import { secureStorage } from '@/services/secure-storage.service';
 import { unsubscribePush } from '@/services/push.service';
@@ -34,10 +35,11 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
-// What this session saved and deleted. Also as the next one starts: a save may finish after signing out.
+// What this session saved and deleted, and its messages (an Undo). Also as the next one starts: a save may finish after signing out.
 function forgetChanges() {
   savedRows.clear();
   deletedIds.clear();
+  toast.dismiss();
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {

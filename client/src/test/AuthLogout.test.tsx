@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { toast } from 'sonner';
 import axios from '@/lib/axios';
 import { AuthProvider, useAuth } from '@/contexts/auth.context';
 import { deletedIds, savedRows } from '@/hooks/use-transactions';
@@ -33,6 +34,14 @@ describe('logout', () => {
     await userEvent.click(await screen.findByText('out'));
     await waitFor(() => expect(savedRows.size).toBe(0));
     expect(deletedIds.size).toBe(0);
+  });
+
+  it('signing out removes the messages: an Undo belongs to who deleted', async () => {
+    const dismiss = vi.spyOn(toast, 'dismiss');
+    vi.mocked(axios.get).mockResolvedValue({ data: { data: { user: { id: 'u1' } } } });
+    render(<AuthProvider><Grab /></AuthProvider>);
+    await userEvent.click(await screen.findByText('out'));
+    await waitFor(() => expect(dismiss).toHaveBeenCalledWith());
   });
 
   it.each([

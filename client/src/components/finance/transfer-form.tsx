@@ -20,7 +20,7 @@ interface TransferFormProps {
 }
 
 // Prefill from a transfer row: the EXPENSE side is "from", the INCOME side is "to"
-function initial(transaction?: Transaction) {
+export function transferFields(transaction?: Transaction) {
   const other = transaction && counterpart(transaction);
   if (!transaction || !other) return null;
   const outgoing = transaction.type === 'EXPENSE';
@@ -36,7 +36,7 @@ function initial(transaction?: Transaction) {
 
 export function TransferForm({ transaction, defaultWalletId, onSuccess, onDirty, onSaving }: TransferFormProps) {
   const { wallets, loading, error } = useWallets();
-  const start = initial(transaction);
+  const start = transferFields(transaction);
   const [fromWalletId, setFrom] = useState(start?.fromWalletId ?? '');
   const [toWalletId, setTo] = useState(start?.toWalletId ?? '');
   const [amount, setAmount] = useState(start?.amount ?? '');

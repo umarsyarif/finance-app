@@ -1,4 +1,4 @@
-// Scenarios TR1–TR7 (see SCENARIOS.md)
+// Scenarios TR1–TR8 (see SCENARIOS.md)
 import { type Page } from '@playwright/test';
 import { test, expect, signUp, seedWallet, seedCategory, seedTx, walletBalance, api, card, openAddSheet, row, listRow, pushedPage, backButton, thisMonth } from './helpers';
 
@@ -107,7 +107,6 @@ test('TR4 delete a transfer from its page', async ({ page }) => {
 
   await row(page, 'Transfer to Rupiah').click();
   await pushedPage(page).getByRole('button', { name: 'Delete transfer' }).click();
-  await page.getByRole('alertdialog', { name: 'Delete transfer?' }).getByRole('button', { name: 'Delete' }).click();
 
   await expect(pushedPage(page)).toHaveCount(0);
   await expect(listRow(page, 'Transfer to Rupiah')).toHaveCount(0);
@@ -181,5 +180,25 @@ test('TR7 both amounts of a cross-currency transfer show separators, and the rat
   await expect(sheet(page).getByText('1 KRW = 11.5 IDR')).toBeVisible();
   await sheet(page).getByRole('button', { name: 'Save transfer' }).click();
   await expect(sheet(page)).toBeHidden();
+  expect(await walletBalance(page, idr)).toBe(1_150_000);
+});
+
+test('TR8 Undo of a cross-currency transfer restores both rows and both balances', async ({ page }) => {
+  await signUp(page, 'tr8');
+  const { krw, idr } = await seedTransfer(page);
+  await page.goto('/transactions');
+  await row(page, 'Transfer to Rupiah').click();
+  await pushedPage(page).getByRole('button', { name: 'Delete transfer' }).click();
+  await expect(pushedPage(page)).toHaveCount(0);
+  await expect(row(page, 'Transfer to Rupiah')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByText('Restored')).toBeVisible();
+
+  await expect(row(page, 'Transfer to Rupiah')).toBeVisible();
+  await card(page, 'Rupiah').scrollIntoViewIfNeeded();
+  await row(page, 'Transfer from Won').click();
+  await expect(pushedPage(page).getByText('Won · ₩100,000')).toBeVisible();
+  await expect(pushedPage(page).getByText('Rupiah · Rp 1,150,000')).toBeVisible();
+  expect(await walletBalance(page, krw)).toBe(900_000);
   expect(await walletBalance(page, idr)).toBe(1_150_000);
 });
