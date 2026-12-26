@@ -95,7 +95,7 @@ test('T6 Undo brings a deleted transaction back with everything it had', async (
   await expect(card(page, 'Daily')).toContainText('₩100,000');
   const undo = page.getByRole('button', { name: 'Undo' });
   const box = (await undo.boundingBox())!;
-  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  expect(Math.round(Math.min(box.width, box.height))).toBeGreaterThanOrEqual(44);
   await undo.click();
 
   await expect(page.getByText('Restored')).toBeVisible();

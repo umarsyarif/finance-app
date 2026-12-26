@@ -121,6 +121,19 @@ describe('useTransactions', () => {
       await waitFor(() => expect(other.result.current.transactions).toHaveLength(9));
       expect(ids(other.result)).not.toContain('t5');
     });
+    it('shows a deleted row again once a request made after the delete finds it: its Undo was saved, but the answer got lost', async () => {
+      const { result, rerender } = render();
+      await waitFor(() => expect(result.current.transactions).toHaveLength(10));
+      const release = holdNext(); // asked before the delete, answered after it
+      rerender({ k: 1, month: 10 });
+      deletedIds.add('t4');
+      await release();
+      expect(ids(result)).not.toContain('t4');
+
+      rerender({ k: 2, month: 10 });
+      await waitFor(() => expect(ids(result)).toEqual(names(1, 10)));
+      expect(deletedIds.size).toBe(0);
+    });
     it('a saved version stops counting once a list has loaded the row again, or the transfer it belongs to, not when that fails', async () => {
       const saved = toTransaction(row('t3') as unknown as ApiTransaction);
       savedRows.set('t3', saved);

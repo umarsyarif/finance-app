@@ -149,6 +149,7 @@ export function useTransactions(options: UseTransactionsOptions = {}): UseTransa
     const request = ++latestRequest.current;
     const stale = () => request !== latestRequest.current;
     inFlight.current = { refresh: !append, more: wantsMore };
+    const deletedBefore = [...deletedIds];
     try {
       setLoadingMore(wantsMore);
       if (!append) setLoading(true);
@@ -179,6 +180,9 @@ export function useTransactions(options: UseTransactionsOptions = {}): UseTransa
       const transformedTransactions: Transaction[] = data.transactions.map(toTransaction);
 
       transformedTransactions.flatMap(sidesOf).forEach((id) => savedRows.delete(id));
+      // Deleted before this request, and there again: an Undo was saved, but its answer got lost
+      const loaded = new Set(transformedTransactions.map((t) => t.id));
+      deletedBefore.filter((id) => loaded.has(id)).forEach((id) => deletedIds.delete(id));
       setTransactions((prev) => (append ? [...prev, ...transformedTransactions] : transformedTransactions));
       shown.current = { query: cacheKey, pages, outdated: false };
       setTotalCount(data.pagination?.total || 0);
