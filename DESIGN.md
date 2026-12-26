@@ -230,31 +230,40 @@ Near-flat, tonal layering. Depth comes from Surface sitting on Canvas, not from 
 - **Never nested.** A list of rows lives in one card; a card never contains another card.
 
 ### Wallet Card (signature)
-The reference's project card, translated. Top row: 48px icon tile tinted with the wallet's own color at low opacity (wallet icon in that color, darkened for contrast), wallet name in Title, meta line in Label Muted Ink ("12 transactions · KRW"), and the 36px open circle on the right. Below: the balance in Headline (tabular, signed only if negative). Bottom: an 8px progress track (Sunken Surface) with a Fresh Lime fill showing this month's spending as a share of this month's income, a caption "62% of income spent" in Label Muted Ink, and income / expense amounts on the right in Label with sign and meaning color. Over 100% the fill switches to Expense Coral and the caption says so in words.
+The reference's project card, translated. Top row: 48px icon tile tinted with the wallet's own color at low opacity (wallet icon in that color, darkened for contrast), wallet name in Title, meta line in Label Muted Ink ("12 transactions · KRW"), and the 36px open circle on the right. Below: the balance in Headline (tabular, signed only if negative). Bottom: an 8px progress track (Sunken Surface) with a Fresh Lime fill showing this month's spending as a share of this month's income, a caption "62% of income spent" in Label Muted Ink, and income / expense amounts on the right in Label with sign and meaning color. Over 100% the fill switches to Expense Coral and the caption says so in words. Numbers that could not be loaded are left out; the card never claims "No activity" without knowing it.
+
+**Compact** (Transactions): 40px tile, name in 17px and balance in 17px on one line, then the progress track with its caption and amounts. No meta line and no open circle. When the line gets tight the Main tag goes first, then the name shortens; the balance is always complete.
 
 ### Transaction Row
 48px icon tile (category initial or icon on Sunken Surface), title in Body 600 (the category name when there is none; the note never shows in rows), meta in Label Muted Ink ("Food · 3 Oct, 13:00"), amount right-aligned in Body 700 tabular with sign and meaning color. Whole row is a 64px+ tap target that opens the transaction page.
 
 ### Inputs / Fields
 - **Style:** 52px tall, Surface fill, 20px radius, no border on Canvas; 1px Hairline border when placed on a Surface card. Leading 18px Muted Ink icon for search.
-- **Amount input (signature):** in the add sheet, the amount is entered in Display size, tabular, with the currency symbol in Muted Ink before it.
+- **Amount input (signature):** in the transaction and transfer sheets, the amount is entered in Display size, tabular, with the currency symbol in Muted Ink before it and thousands separators while typing ("48,500"). Whole amounts only, on the number keyboard; the cursor stays where the user is typing. Add opens with the cursor in it.
 - **Focus:** 2px Ink ring, 2px offset.
 - **Error:** Expense Coral 1px border plus a Label-size message below in Expense Coral, written as what to do ("Enter an amount above 0").
 - **Disabled:** 50% opacity, no pointer.
 
 ### Navigation
-- **Top of a tab page:** no header bar. The Display title (with its small muted label above) and, on the right, an optional action; on Home that is the notification bell with a lime unread dot.
+- **Top of a tab page:** no header bar. The Display title, with nothing above it, and, on the right, an optional action; on Home that is the notification bell with a lime unread dot.
 - **Top of a pushed page:** "Back" with a chevron on the left, an optional action on the right ("Edit"), sticky while the page scrolls. Pushed pages (transaction, Wallets, Bills, Notifications) cover the bottom bar.
 - **Bottom bar:** Surface, 28px top corners, floating bar shadow, safe-area padding. Five slots: Home, Transactions, **Add** (center), Assets, Profile. Tabs are 24px icons over a Label caption; inactive in Muted Ink, active in Ink weight 600 with a 4px Fresh Lime dot beneath.
 - **Center Add button (signature):** 60px Ink circle with a Surface "+" icon, raised 20px above the bar with the raised-action shadow. Always opens the Add Transaction sheet; it is never a tab and never shows an active state. In dark theme it becomes an Ink-dark (off-white) circle with an Ink icon.
 
 ### Sheets and Dialogs
-Bottom sheets for create/edit flows: 28px top corners, a 4px × 36px handle, the title, a 44px close button, 24px side padding, at most 92% of the viewport. Centered dialogs only for destructive confirmation and "Discard changes?", with the destructive choice on the right.
+Bottom sheets for create/edit flows: 28px top corners, a 4px × 36px handle, the title, a 44px close button, 24px side padding, at most 92% of the viewport. Centered dialogs only for deleting a wallet, category or bill and for "Discard changes?", with the destructive choice on the right. Deleting a transaction or transfer asks nothing: it can be undone (see Messages).
 
 - The sheet follows the finger 1:1 by its header, or by its content when that is scrolled to the top and the finger moves down. Pulling above fully open resists; the backdrop fades with the sheet's position.
 - On release, where the finger's speed was taking it decides: past half closes, otherwise it settles open. A critically damped spring continues at that speed, so it never bounces, and it can be caught while moving.
 - X, a tap outside, Escape and Back (button or edge swipe) close it and stay on the page.
 - Add and Edit transaction ask "Discard changes?" once something was changed or a photo filled the form, and ignore every close while saving.
+
+### Messages
+Short messages drop in at the top, over the page and below a sheet. Their buttons are Pills of at least 44px. A message stays in place while pages slide beneath it.
+
+- **"Deleted" with "Undo":** 6 seconds, after deleting a transaction or transfer. Undo says "Restoring…", then "Restored".
+- **"Couldn't restore" with the reason and "Try again":** stays until it works or is closed, because the transaction would be lost otherwise.
+- **"Couldn't connect":** a full screen on Canvas with "Try again", only when the app opens and nobody answers. The user stays signed in.
 
 ### Motion and touch feedback
 - **Tabs:** 150ms crossfade; the bottom bar stays still.
@@ -266,8 +275,8 @@ Bottom sheets for create/edit flows: 28px top corners, a 4px × 36px handle, the
 ### Screen map
 How each existing screen adopts the system.
 
-- **Home:** title "Home" with the notification bell. Currency chips (only with two currencies), Total card, wallet cards in a horizontal snap-scroll row (one card plus a peek of the next; long-press sets main, shown by a small Lime Mist "Main" tag), "Latest" with five Transaction Rows and "See all transactions", then the month switcher, the Summary (Income, Expense, Net in one card, a line each: label left, full amount right, never cut; category bars below) and the year chart.
-- **Transactions:** wallet cards; month switcher; search field (title, note, category); filter chips All / Income / Expense with counts; rows grouped by day, each day a Label header ("Thu, 3 Oct") with its count over one card of rows; "Load more" as a full-width Pill at the end.
+- **Home:** title "Home" with the notification bell. Total card, with the currency chips inside it on the right (only with two currencies), wallet cards in a horizontal snap-scroll row (one card plus a peek of the next; long-press sets main, shown by a small Lime Mist "Main" tag), "Latest" with five Transaction Rows and "See all transactions", then the month switcher, the Summary (Income, Expense, Net in one card, a line each: label left, full amount right, never cut; category bars below) and the year chart.
+- **Transactions:** compact wallet cards; month switcher with a search icon beside it, which turns the line into the search field (title, note, category; X or Escape closes and clears it); filter chips All / Income / Expense with counts; rows grouped by day, each day a Label header ("Thu 3 Dec") with the day's signed total on the right over one card of rows. The header sticks to the top while its rows scroll by. Transfers do not count in the total; "Load more" as a full-width Pill at the end.
 - **Transaction page:** tile, signed amount in Headline, title, one card of label/value rows (Type, Category, Wallet, Date; a transfer shows From and To with both amounts), a Note card only when there is a note, then "Delete transaction" ("Delete transfer") as a destructive Pill. "Edit" in the top bar opens the sheet over the page.
 - **Add / Edit transaction (sheet):** type chips (Add also has Transfer and a scan button), Display-size amount, "Title", category chips scrolling horizontally with "+ New", wallet and date selectors, "Add note" (opens the note field; already open when there is a note), Primary button.
 - **Wallets & Categories:** title "Wallets"; Pill "Add wallet" / "Add category"; segmented chips "Wallets n" / "Categories n". Wallets: stacked cards. Categories: one card of rows (icon tile, name, type, edit and delete).
@@ -284,7 +293,7 @@ How each existing screen adopts the system.
 - **Do** use Fresh Lime only for selection, progress and the active-tab dot, on at most 10% of the screen.
 - **Do** make every tappable element at least 44px and give it a visible 2px Ink focus ring.
 - **Do** design both themes together; each token has a light and a dark value and both meet WCAG AA.
-- **Do** use bottom sheets for create and edit; reserve centered dialogs for destructive confirmation.
+- **Do** use bottom sheets for create and edit; reserve centered dialogs for what cannot be undone.
 - **Do** write UI copy as plain, short sentences; tell people what to do in errors.
 
 ### Don't:
