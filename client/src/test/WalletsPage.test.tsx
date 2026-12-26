@@ -194,15 +194,25 @@ describe('WalletCards', () => {
     offsetLeft.mockRestore();
   });
 
-  it('swiping to a wallet selects it without moving the row under the finger', async () => {
+  it('swiping to a wallet selects it once the finger is up and the row has stopped, without moving the row', async () => {
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(288);
     const onSelect = vi.fn();
     const cards = (selectedWalletId: string) => <MemoryRouter><WalletCards selectedWalletId={selectedWalletId} onSelect={onSelect} /></MemoryRouter>;
     const { rerender } = render(cards('w1'));
     const row = (await screen.findByLabelText('Cash')).parentElement!;
     row.scrollLeft = 170; // past the middle, still moving
+    vi.useFakeTimers();
+    fireEvent.touchStart(row);
     fireEvent.scroll(row);
-    expect(onSelect).toHaveBeenCalledWith('w2');
+    vi.advanceTimersByTime(1000);
+    fireEvent.touchEnd(row);
+    vi.advanceTimersByTime(100);
+    fireEvent.scroll(row); // it glides on
+    vi.advanceTimersByTime(100);
+    expect(onSelect).not.toHaveBeenCalled(); // changing the page now would stop the swipe
+    vi.advanceTimersByTime(100);
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith('w2');
+    vi.useRealTimers();
     rerender(cards('w2'));
     expect(row.scrollLeft).toBe(170);
     vi.restoreAllMocks();

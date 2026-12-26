@@ -527,7 +527,12 @@ test('T24 swiping the compact cards picks the wallet; a long press makes it the 
   await expect(row(page, 'Lunch')).toBeVisible();
   const from = (await card(page, 'Daily').boundingBox())!;
   const y = from.y + from.height / 2;
-  await touchDrag(page, { x: from.x + from.width - 20, y }, { x: from.x + 20, y });
+  // Resting on the next card, the finger still down: nothing changes yet, which on an iPhone would stop the swipe
+  const swipe = touchDrag(page, { x: from.x + from.width - 20, y }, { x: from.x + 20, y }, { hold: 700 });
+  await expect.poll(async () => (await card(page, 'Trip').boundingBox())!.x).toBeLessThan(150);
+  await page.waitForTimeout(300);
+  await expect(row(page, 'Lunch')).toBeVisible();
+  await swipe;
   await expect(row(page, 'Hotel')).toBeVisible();
   await expect(card(page, 'Trip')).toContainText('₩4,300');
   await expect(card(page, 'Trip').getByText('Main')).toHaveCount(0);

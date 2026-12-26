@@ -23,6 +23,7 @@ interface WalletCardsProps {
 }
 
 const LONG_PRESS_MS = 500;
+const SETTLE_MS = 120; // longer than the pause between two scroll events of a gliding row
 
 // Horizontal snap row of wallet cards (DESIGN.md "Wallet Card"); the card in view is the selected wallet
 export function WalletCards({ selectedWalletId, onSelect, onOpen, walletIds, month, refreshKey, compact }: WalletCardsProps) {
@@ -64,7 +65,18 @@ export function WalletCards({ selectedWalletId, onSelect, onOpen, walletIds, mon
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wallets, selectedWalletId]);
 
-  const onScroll = () => {
+  // Selects once the finger is up and the row has stopped: it changes the whole page, and iOS ends a swipe when that
+  // happens under it. Safari has no `scrollend` before 26.2, hence the timer.
+  const touching = useRef(false);
+  const settleTimer = useRef<number>(undefined);
+  useEffect(() => () => window.clearTimeout(settleTimer.current), []);
+  const settle = () => {
+    window.clearTimeout(settleTimer.current);
+    if (onSelect && !touching.current) settleTimer.current = window.setTimeout(selectInView, SETTLE_MS);
+  };
+  const touch = (down: boolean) => { touching.current = down; settle(); };
+
+  const selectInView = () => {
     const el = scroller.current;
     if (!el || el.children.length === 0 || !onSelect) return;
     const step = (el.children[0] as HTMLElement).offsetWidth + 12;
@@ -117,7 +129,10 @@ export function WalletCards({ selectedWalletId, onSelect, onOpen, walletIds, mon
   return (
     <div
       ref={scroller}
-      onScroll={onScroll}
+      onScroll={settle}
+      onTouchStart={() => touch(true)}
+      onTouchEnd={() => touch(false)}
+      onTouchCancel={() => touch(false)}
       className="-mx-6 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-6 px-6 pb-2 [scrollbar-width:none]"
     >
       {wallets.map((wallet) => {
