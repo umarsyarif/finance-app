@@ -48,6 +48,7 @@ const MAX_LIMIT = 1000; // the server's largest page
 export function toTransaction(api: ApiTransaction): Transaction {
   return {
     id: api.id,
+    userId: api.wallet.userId,
     description: api.description,
     note: api.note,
     date: api.date,

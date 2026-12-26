@@ -9,6 +9,7 @@ import { RowsCard, TransactionTile, counterpart, transactionTitle, type Transact
 import { PillButton, PushedBar } from '@/components/page-header';
 import { Bone, CardSkeleton, Loading } from '@/components/skeletons';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import { useAuth } from '@/contexts/auth.context';
 import { PUSHED_TITLE, useAppNavigate } from '@/hooks/use-app-navigate';
 import { useTransaction } from '@/hooks/use-transaction';
 import { deletedIds, sidesOf } from '@/hooks/use-transactions';
@@ -82,7 +83,10 @@ export default function TransactionDetail() {
   const [asking, setAsking] = useState(false); // "Delete transaction?" is open
   const [deleting, setDeleting] = useState(false); // stays true once deleted: the page is on its way out
   const [deleted, setDeleted] = useState(false); // and the question is off the page
-  const { transaction, status, showSaved } = useTransaction(id, location.state?.transaction, dataVersion, deleting);
+  const { user } = useAuth();
+  // The history outlives a session: Back may lead to a row that somebody else opened
+  const tapped: Transaction | undefined = location.state?.transaction;
+  const { transaction, status, showSaved } = useTransaction(id, tapped?.userId === user?.id ? tapped : undefined, dataVersion, deleting);
 
   // Not sooner, or a picture of the question would slide away with the page. Never runs if the user has left already.
   useEffect(() => { if (deleted) back(); }, [deleted]); // eslint-disable-line react-hooks/exhaustive-deps

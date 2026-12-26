@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axios from '@/lib/axios';
 import { AuthProvider, useAuth } from '@/contexts/auth.context';
@@ -32,6 +32,21 @@ describe('logout', () => {
     render(<AuthProvider><Grab /></AuthProvider>);
     await userEvent.click(await screen.findByText('out'));
     await waitFor(() => expect(savedRows.size).toBe(0));
+    expect(deletedIds.size).toBe(0);
+  });
+
+  it.each([
+    ['login', () => useAuthRef.login('b@example.test', 'pw')],
+    ['register', () => useAuthRef.register('B', 'b@example.test', 'pw', 'pw')],
+  ])('%s forgets what a save that finished after signing out has left', async (_, signIn) => {
+    vi.mocked(axios.get).mockResolvedValue({ data: { data: { user: { id: 'u2' } } } });
+    vi.mocked(axios.post).mockResolvedValue({});
+    render(<AuthProvider><Grab /></AuthProvider>);
+    await screen.findByText('out');
+    savedRows.set('t1', { id: 't1', description: 'Lunch' } as Transaction);
+    deletedIds.add('t2');
+    await act(signIn);
+    expect(savedRows.size).toBe(0);
     expect(deletedIds.size).toBe(0);
   });
 });

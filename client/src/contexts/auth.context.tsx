@@ -33,6 +33,12 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
+// What this session saved and deleted. Also as the next one starts: a save may finish after signing out.
+function forgetChanges() {
+  savedRows.clear();
+  deletedIds.clear();
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -74,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Sessions are always remembered (30-day refresh cookie); the Face ID lock guards the device
       await axios.post('/api/auth/login', { email, password, rememberMe: true });
       const userResponse = await axios.get('/api/users/me');
+      forgetChanges();
       setUser(userResponse.data.data.user);
     } catch (error: unknown) {
       if (error instanceof AxiosError) {
@@ -88,6 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Registration signs the user in (email verification is disabled)
       await axios.post('/api/auth/register', { name, email, password, passwordConfirm });
       const userResponse = await axios.get('/api/users/me');
+      forgetChanges();
       setUser(userResponse.data.data.user);
     } catch (error) {
       if (error instanceof AxiosError) {
@@ -106,8 +114,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       secureStorage.clear();
       clearOfflineStorage();
-      savedRows.clear();
-      deletedIds.clear();
+      forgetChanges();
       // The redirect to the login page would land on the history entry of a sheet that is still open
       leaveSheets(() => setUser(null));
     }

@@ -12,6 +12,7 @@ import { DayListSkeleton, Loading } from '@/components/skeletons';
 
 export interface Transaction {
   id: string;
+  userId?: string; // whose it is; missing on rows cached before this field existed
   description: string | null; // the title: the API's name for it
   note?: string | null; // missing on rows cached before notes existed
   date: string;
@@ -55,7 +56,7 @@ export function TransactionTile({ transaction, className }: { transaction: Trans
   );
 }
 
-// Row from DESIGN.md "Transaction Row": tile, description + meta, signed amount
+// Row from DESIGN.md "Transaction Row": tile, title + meta, signed amount
 export function TransactionRow({ transaction, onClick, showDate = false }: {
   transaction: Transaction;
   onClick: () => void;

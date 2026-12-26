@@ -11,11 +11,12 @@ import TransactionDetail from '@/pages/TransactionDetail';
 
 vi.mock('@/lib/axios', () => ({ default: { get: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+vi.mock('@/contexts/auth.context', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }));
 vi.mock('@/services/secure-storage.service', () => ({ secureStorage: { getItem: () => null, setItem: vi.fn() } }));
 vi.mock('@/components/finance/add-transaction-sheet', () => ({ AddTransactionSheet: () => null }));
 
 const lunch: Transaction = {
-  id: 't1', description: 'Lunch', note: null, date: '2026-12-25T03:12:00.000Z', amount: 18500, type: 'EXPENSE', walletId: 'w1', categoryId: 'c1',
+  id: 't1', userId: 'u1', description: 'Lunch', note: null, date: '2026-12-25T03:12:00.000Z', amount: 18500, type: 'EXPENSE', walletId: 'w1', categoryId: 'c1',
   wallet: { id: 'w1', name: 'Toss Bank', currency: 'KRW' }, category: { id: 'c1', name: 'Eating out' }, transferId: null, transfer: null,
 };
 const transfer = (side: 'EXPENSE' | 'INCOME'): Transaction => {
@@ -34,7 +35,7 @@ let server: Transaction | Error;
 let held: (() => void)[] | null;
 const failure = (status: number, message = 'x') => new AxiosError('failed', undefined, undefined, undefined, { status, data: { message } } as AxiosResponse);
 // The answer to a PATCH of a transaction
-const patched = (t: Transaction) => ({ data: { data: { transaction: { ...t, category: { ...t.category, type: t.type }, transfer: undefined } } } });
+const patched = (t: Transaction) => ({ data: { data: { transaction: { ...t, wallet: { ...t.wallet, userId: 'u1' }, category: { ...t.category, type: t.type }, transfer: undefined } } } });
 const noConnection = () => new AxiosError('Network Error');
 const requests = () => vi.mocked(axios.get).mock.calls.filter(([url]) => url.startsWith('/api/transactions/')).map(([url]) => url);
 
@@ -87,7 +88,7 @@ beforeEach(() => {
     if (!url.startsWith('/api/transactions/')) return { data: { data: {} } };
     if (held) await new Promise<void>((resolve) => { held!.push(resolve); });
     if (server instanceof Error) throw server;
-    return { data: { data: { transaction: { ...server, category: { ...server.category, type: server.type } } } } };
+    return { data: { data: { transaction: { ...server, wallet: { ...server.wallet, userId: 'u1' }, category: { ...server.category, type: server.type } } } } };
   });
 });
 
@@ -104,6 +105,18 @@ describe('transaction page', () => {
     expect(await page().findByText('Lunch with Rina')).toBe(heading());
     expect(screen.queryByRole('status')).toBeNull();
     expect(requests()).toEqual(['/api/transactions/t1']);
+  });
+
+  // Back, after a session ended here and somebody else signed in
+  it.each([['of another user', 'u2'], ['of nobody known', undefined]])('a row %s is not shown while the server answers', async (_, userId) => {
+    held = [];
+    open({ ...lunch, userId });
+    await settle();
+    expect(page().queryByText('Lunch')).toBeNull();
+    expect(page().getByRole('status', { name: 'Loading' })).toBeInTheDocument();
+    server = failure(404);
+    await act(async () => held!.forEach((answer) => answer()));
+    expect(heading()).toHaveTextContent('This transaction no longer exists');
   });
 
   it('shows signed amount, title, Type, Category, Wallet and Date; the Note card only with a note', async () => {
@@ -183,6 +196,7 @@ describe('transaction page', () => {
     server = lunch;
     await act(async () => { window.dispatchEvent(new Event('online')); });
     expect(heading()).toHaveTextContent('Lunch');
+    expect(requests()).toHaveLength(2); // on opening and after the reconnect
   });
 
   it('no connection with a tapped row keeps showing it', async () => {
@@ -329,8 +343,7 @@ describe('transaction page', () => {
     server = { ...transfer('INCOME'), amount: 2300000 };
     held?.forEach((answer) => answer());
     held = null;
-    act(() => { window.dispatchEvent(new Event('online')); });
-    await settle();
+    await act(async () => { window.dispatchEvent(new Event('online')); });
     expect(page().getByText(/^\+Rp.2,300,000$/)).toBeInTheDocument();
     expect(button('Edit')).toBeEnabled();
   });
@@ -366,7 +379,7 @@ describe('transaction page', () => {
   it('of two overlapping requests the newer one counts, whatever order they are answered in', async () => {
     held = [];
     open(lunch);
-    act(() => { window.dispatchEvent(new Event('online')); });
+    await act(async () => { window.dispatchEvent(new Event('online')); });
     expect(held).toHaveLength(2);
     server = { ...lunch, description: 'Newer' };
     await act(async () => held![1]());
@@ -388,7 +401,7 @@ describe('transaction page', () => {
     fireEvent.click(button('Edit'));
     fireEvent.change(await screen.findByLabelText('Amount'), { target: { value: '20000' } });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save changes' })); });
-    await waitFor(() => expect(window.history.state).toMatchObject({ idx: 3, usr: { background, transaction: { id: 't1', amount: 20000 } } }));
+    await waitFor(() => expect(window.history.state).toMatchObject({ idx: 3, usr: { background, transaction: { id: 't1', userId: 'u1', amount: 20000 } } }));
     expect(window.history.state.sheet).toBeUndefined();
     expect(window.history.length).toBeLessThanOrEqual(length + 1); // the sheet's own, now ahead of us
     expect(requests()).toHaveLength(2); // on opening and after the save
