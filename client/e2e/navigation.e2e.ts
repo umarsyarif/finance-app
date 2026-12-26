@@ -1,6 +1,6 @@
 // Scenarios NV1–NV19 (see SCENARIOS.md)
 import { type Locator, type Page } from '@playwright/test';
-import { test, expect, PASSWORD, signUp, seedWallet, seedCategory, seedTx, thisMonth, row, card, pullDown, touchDrag, openAddSheet, saveButton } from './helpers';
+import { test, expect, PASSWORD, signUp, seedWallet, seedCategory, seedTx, thisMonth, row, card, pullDown, touchDrag, openAddSheet, saveButton, fillTransaction, tapReminder } from './helpers';
 
 const pushedPage = (page: Page) => page.getByTestId('pushed-page');
 const tabScroller = (page: Page) => page.getByTestId('app-scroll');
@@ -471,4 +471,32 @@ test('NV19 the update card waits for the user to sign in', async ({ page }) => {
   await page.getByTestId('submit-button').click();
   await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
   await expect(page.getByText('Update Available')).toBeVisible();
+});
+
+test('NV20 a tapped reminder opens over the right page without a reload', async ({ page }) => {
+  await signUp(page, 'nv20');
+  const wallet = await seedWallet(page);
+  await seedTx(page, wallet, await seedCategory(page, 'EXPENSE', 'Food'), 'Lunch', thisMonth(1));
+  await page.goto('/transactions');
+  await row(page, 'Lunch').click();
+  await expect(pushedPage(page)).toBeVisible();
+  await mark(page);
+  await tapReminder(page, '/?add=new');
+  await expect(page.getByRole('dialog', { name: 'Add transaction' })).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(pushedPage(page)).toHaveCount(0);
+  expect(await marked(page)).toBe(true);
+});
+
+test('NV21 a reminder tapped over an open form leaves the form and its text', async ({ page }) => {
+  await signUp(page, 'nv21');
+  await seedWallet(page);
+  await seedCategory(page, 'EXPENSE', 'Food');
+  await page.goto('/transactions');
+  const sheet = await openAddSheet(page);
+  await fillTransaction(sheet, { title: 'Coffee' });
+  await tapReminder(page, '/?month=2026-09');
+  await expect(page.getByText('Finish or close this form first.')).toBeVisible();
+  await expect(sheet.getByLabel('Title')).toHaveValue('Coffee');
+  await expect(page).toHaveURL(/\/transactions$/);
 });

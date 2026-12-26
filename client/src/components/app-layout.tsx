@@ -8,12 +8,13 @@ import { AppFooter } from './app-footer';
 import { AddTransactionSheet } from './finance/add-transaction-sheet';
 import { RefreshCw } from 'lucide-react';
 import { secureStorage } from '@/services/secure-storage.service';
-import { parentOf, PUSHED_TITLE, type Background } from '@/hooks/use-app-navigate';
+import { parentOf, PUSHED_TITLE, useAppNavigate, type Background } from '@/hooks/use-app-navigate';
 import { useAppLock } from '@/contexts/app-lock';
 import { CHANGES_SYNCED, syncPendingChanges } from '@/hooks/use-offline';
 import { PULL_THRESHOLD, usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { checkForAppUpdate } from '@/lib/app-update';
 import { pageCommitted } from '@/lib/page-transition';
+import { isSheetOpen } from '@/lib/sheet-history';
 import { cn } from '@/lib/utils';
 
 export interface AppShellContext {
@@ -101,6 +102,20 @@ export function AppLayout({ tabs, pushed }: { tabs: React.ReactNode; pushed: Rea
     }).catch(() => { toast.error("Couldn't load that bill"); setIsAddOpen(true); });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [add]);
+  // The link of a tapped notification, from the service worker (public/push-sw.js)
+  const { go } = useAppNavigate();
+  const latestGo = useRef(go);
+  latestGo.current = go;
+  useEffect(() => {
+    const worker = navigator.serviceWorker as ServiceWorkerContainer | undefined; // none without https
+    const onMessage = ({ data }: MessageEvent) => {
+      if (data?.type !== 'open-url' || !/^\/(?!\/)/.test(data.url)) return;
+      if (isSheetOpen()) toast.info('Finish or close this form first. The reminder is in Notifications.');
+      else latestGo.current(data.url);
+    };
+    worker?.addEventListener('message', onMessage);
+    return () => worker?.removeEventListener('message', onMessage);
+  }, []);
   const [selectedWalletId, setSelectedWalletId] = usePersisted('selected_wallet');
   const [selectedCurrency, setSelectedCurrency] = usePersisted('selected_currency');
   const [dataVersion, setDataVersion] = useState(0);

@@ -20,7 +20,11 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const open = windows.find((w) => new URL(w.url).origin === self.location.origin);
-    if (open) { await open.focus(); return open.navigate(url).catch(() => self.clients.openWindow(url)); }
+    if (open) {
+      // The page opens the link itself (components/app-layout.tsx): navigate() would reload it, and lose an open form
+      open.postMessage({ type: 'open-url', url: target.pathname + target.search + target.hash });
+      return open.focus().catch(() => {});
+    }
     return self.clients.openWindow(url);
   })());
 });

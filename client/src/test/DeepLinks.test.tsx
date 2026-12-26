@@ -1,8 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import axios from '@/lib/axios';
 import { toast } from 'sonner';
+import { isSheetOpen } from '@/lib/sheet-history';
 import { AppLayout } from '@/components/app-layout';
 import Dashboard from '@/pages/Dashboard';
 import { MonthlyTransactionsView } from '@/pages/Transactions';
@@ -133,5 +134,37 @@ describe('deep links', () => {
     await act(async () => go('/#anchor'));
     expect(scrollTo).not.toHaveBeenCalled();
     delete (HTMLElement.prototype as Partial<HTMLElement>).scrollTo;
+  });
+
+  describe('the link of a tapped notification, sent by the service worker', () => {
+    const worker = new EventTarget();
+    const send = (data: unknown) => act(async () => { worker.dispatchEvent(new MessageEvent('message', { data })); });
+    beforeEach(() => { Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: worker }); });
+    afterEach(() => { Reflect.deleteProperty(navigator, 'serviceWorker'); });
+
+    it('opens in the running app, every time', async () => {
+      renderAt('/transactions');
+      await send({ type: 'open-url', url: '/?month=2026-09' });
+      expect(await screen.findByText('September 2026')).toBeInTheDocument();
+      await send({ type: 'open-url', url: '/?add=new' });
+      expect(await screen.findByText('Add transaction')).toBeInTheDocument();
+    });
+
+    it('does not take an open form away, and says where the reminder is', async () => {
+      renderAt('/transactions');
+      await act(async () => go('/transactions?add=new'));
+      fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Coffee' } });
+      await waitFor(() => expect(isSheetOpen()).toBe(true)); // the sheet of the test before is still leaving the history
+      await send({ type: 'open-url', url: '/?month=2026-09' });
+      expect(screen.getByLabelText('Title')).toHaveValue('Coffee');
+      expect(screen.getByTestId('loc').textContent).toBe('/transactions');
+      expect(toast.info).toHaveBeenCalledWith('Finish or close this form first. The reminder is in Notifications.');
+    });
+
+    it.each([[{ type: 'other', url: '/?add=new' }], [{ type: 'open-url', url: '//elsewhere.example' }], [{ type: 'open-url' }], [null]])('ignores %j', async (data) => {
+      renderAt('/transactions');
+      await send(data);
+      expect(screen.getByTestId('loc').textContent).toBe('/transactions');
+    });
   });
 });

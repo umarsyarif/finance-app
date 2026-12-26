@@ -1,6 +1,10 @@
-// Scenarios L1–L6 (see SCENARIOS.md): the Face ID lock, with a fake Face ID
+// Scenarios L1–L7 (see SCENARIOS.md): the Face ID lock, with a fake Face ID
 import { type Page } from '@playwright/test';
-import { test, expect, signUp, seedWallet, seedCategory, seedTx, thisMonth, openAddSheet, fillTransaction, row, pushedPage, backButton } from './helpers';
+import { test, expect, signUp, seedWallet, seedCategory, seedTx, thisMonth, openAddSheet, fillTransaction, row, pushedPage, backButton, tapReminder, monthLabel } from './helpers';
+
+const now = new Date();
+const last = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+const lastMonth = `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, '0')}`;
 
 type Fake = Window & { faceId?: (ok: boolean) => void; away: (ms: number) => void };
 
@@ -172,4 +176,21 @@ test('L6 what was added elsewhere while away is there after unlocking', async ({
   await seedTx(page, app.wallet, app.food, 'From the shortcut', thisMonth(1, 13));
   await faceId(page, true);
   await expect(row(page, 'From the shortcut')).toBeVisible();
+});
+
+test('L7 a reminder tapped while locked shows nothing before unlocking, then its page', async ({ page }) => {
+  const app = await open(page, 'l7', '/transactions');
+  await app.start();
+  await away(page);
+  await tapReminder(page, `/?month=${lastMonth}`);
+  await page.waitForTimeout(500); // long enough for a page to change
+  await expect(lock(page)).toBeVisible();
+  const covers = await lock(page).evaluate((el) => {
+    const { width, height } = el.getBoundingClientRect();
+    return width === innerWidth && height === innerHeight && el.contains(document.elementFromPoint(innerWidth / 2, 40));
+  });
+  expect(covers).toBe(true);
+  await faceId(page, true);
+  await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
+  await expect(page.getByText(monthLabel(-1), { exact: true })).toBeVisible();
 });

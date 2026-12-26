@@ -164,6 +164,10 @@ export async function pullDown(page: Page, distance = 220) {
   }, distance);
 }
 
+// What the service worker (public/push-sw.js) sends when a notification is tapped. Tests run without the worker.
+export const tapReminder = (page: Page, url: string) =>
+  page.evaluate((link) => { navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'open-url', url: link } })); }, url);
+
 type Point = { x: number; y: number };
 // One finger, as the browser itself sees it: it also scrolls, unless the page prevents that.
 // `ms`: how long the movement takes; `hold`: how long the finger then rests before it is lifted.
