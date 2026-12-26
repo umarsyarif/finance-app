@@ -236,7 +236,8 @@ it.each<[string, React.ReactNode, string, 'post' | 'patch']>([
   close();
   expect(question()).toBeNull();
   expect(sheet()).not.toBeNull();
-  await act(async () => answer({}));
+  const side = { transactionId: 't1', amount: 100, walletId: 'w1', walletName: 'Cash', currency: 'KRW' };
+  await act(async () => answer({ data: { data: { transfer: { id: 'x1', date: coffee.date, note: null, from: side, to: side } } } }));
   expect(sheet()).toBeNull();
   expect(saved).toHaveBeenCalledTimes(1);
 });

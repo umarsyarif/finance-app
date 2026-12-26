@@ -1,4 +1,4 @@
-// Scenarios TR1–TR5 (see SCENARIOS.md)
+// Scenarios TR1–TR6 (see SCENARIOS.md)
 import { type Page } from '@playwright/test';
 import { test, expect, signUp, seedWallet, seedCategory, seedTx, walletBalance, api, card, openAddSheet, row, listRow, pushedPage, backButton, thisMonth } from './helpers';
 
@@ -136,4 +136,31 @@ test('TR5 income/expense chips hide transfers', async ({ page }) => {
   await expect(row(page, 'Transfer from Won')).toHaveCount(0);
   await page.getByRole('radio', { name: /All/ }).click();
   await expect(row(page, 'Transfer from Won')).toBeVisible();
+});
+
+test('TR6 a saved transfer shows at once although the refresh hangs; the next edit starts from it', async ({ page }) => {
+  await signUp(page, 'tr6');
+  const { krw, idr } = await seedTransfer(page);
+  await page.goto('/transactions');
+  await row(page, 'Transfer to Rupiah').click();
+  const details = pushedPage(page);
+  await expect(details.getByText('Won · ₩100,000')).toBeVisible();
+  await expect(page.locator('html[data-nav], html[data-tap-guard]')).toHaveCount(0);
+  await page.route(/\/api\/transactions[/?]/, (route) => (route.request().method() === 'GET' ? undefined : route.fallback()));
+
+  await details.getByRole('button', { name: 'Edit' }).click();
+  await sheet(page).getByLabel('Amount', { exact: true }).fill('200000');
+  await sheet(page).getByLabel('Received (IDR)').fill('2300000');
+  await sheet(page).getByRole('button', { name: 'Save transfer' }).click();
+  await expect(sheet(page)).toBeHidden();
+  await expect(details.getByText('Won · ₩200,000')).toBeVisible();
+  await expect(details.getByText('Rupiah · Rp 2,300,000')).toBeVisible();
+
+  await details.getByRole('button', { name: 'Edit' }).click();
+  await sheet(page).getByLabel(/Note/).fill('Rent');
+  await sheet(page).getByRole('button', { name: 'Save transfer' }).click();
+  await expect(sheet(page)).toBeHidden();
+  await expect(details.getByRole('heading', { name: 'Rent' })).toBeVisible();
+  expect(await walletBalance(page, krw)).toBe(800_000);
+  expect(await walletBalance(page, idr)).toBe(2_300_000);
 });

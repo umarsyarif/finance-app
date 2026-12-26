@@ -37,6 +37,12 @@ export interface ApiTransaction {
 // Deleted since the app opened. Lists leave these out at once, without waiting for their refresh (or a connection).
 export const deletedIds = new Set<string>();
 
+// This row and, for a transfer, both of its rows
+export const sidesOf = (t: Transaction): string[] => [t.id, ...(t.transfer?.transactions ?? []).map((side) => side.id)];
+
+// What the last saves returned, until a list has loaded the row again: a list whose refresh failed still holds the old one
+export const savedRows = new Map<string, Transaction>();
+
 const MAX_LIMIT = 1000; // the server's largest page
 
 export function toTransaction(api: ApiTransaction): Transaction {
@@ -53,6 +59,31 @@ export function toTransaction(api: ApiTransaction): Transaction {
     category: { id: api.category.id, name: api.category.name, icon: api.category.icon },
     transferId: api.transferId,
     transfer: api.transfer,
+  };
+}
+
+// What PATCH /api/transfers/:id returns
+export interface ApiTransfer {
+  id: string;
+  date: string;
+  note: string | null;
+  from: ApiTransferSide;
+  to: ApiTransferSide;
+}
+interface ApiTransferSide { transactionId: string; amount: number; walletId: string; walletName: string; currency: string }
+
+// A transfer's row after a save of the transfer, seen from the same side. The title follows transfer.service.ts.
+export function savedTransferRow(row: Transaction, { id, date, note, from, to }: ApiTransfer): Transaction {
+  const mine = row.id === from.transactionId ? from : to;
+  const wallet = (side: ApiTransferSide) => ({ id: side.walletId, name: side.walletName, currency: side.currency });
+  return {
+    ...row,
+    date,
+    description: note ?? (mine === from ? `Transfer to ${to.walletName}` : `Transfer from ${from.walletName}`),
+    amount: mine.amount,
+    walletId: mine.walletId,
+    wallet: wallet(mine),
+    transfer: { id, note, transactions: [from, to].map((side) => ({ id: side.transactionId, amount: side.amount, wallet: wallet(side) })) },
   };
 }
 
@@ -146,6 +177,7 @@ export function useTransactions(options: UseTransactionsOptions = {}): UseTransa
 
       const transformedTransactions: Transaction[] = data.transactions.map(toTransaction);
 
+      transformedTransactions.flatMap(sidesOf).forEach((id) => savedRows.delete(id));
       setTransactions((prev) => (append ? [...prev, ...transformedTransactions] : transformedTransactions));
       shown.current = { query: cacheKey, pages, outdated: false };
       setTotalCount(data.pagination?.total || 0);

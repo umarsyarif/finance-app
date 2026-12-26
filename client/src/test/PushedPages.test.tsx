@@ -179,6 +179,16 @@ describe.each([['without page transitions', undefined], ['with page transitions'
     expect(counter()).toHaveFocus();
   });
 
+  it('gives focus to the page underneath when what opened it is gone', () => {
+    renderAt('/');
+    const row = document.body.appendChild(document.createElement('button'));
+    row.focus();
+    act(() => nav.go('/wallets'));
+    row.remove(); // a deleted transaction
+    act(() => nav.back());
+    expect(screen.getByRole('main')).toHaveFocus();
+  });
+
   it('two Backs in one tick go back once', () => {
     renderAt('/transactions', '/');
     act(() => nav.go('/wallets'));

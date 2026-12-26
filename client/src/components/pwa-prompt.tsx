@@ -19,6 +19,10 @@ declare global {
   }
 }
 
+// Above the titles, between the pull-to-refresh spinner (centered) and the button at the right (Edit, the bell).
+// Never in the way of a tap.
+const indicator = 'pointer-events-none fixed inset-x-0 top-2 z-50 mx-auto flex max-w-[480px] justify-end pr-[76px]';
+
 export function PWAPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showInstallPrompt, setShowInstallPrompt] = useState(false);
@@ -145,9 +149,9 @@ export function PWAPrompt() {
         </Card>
       )}
 
-      {/* Offline Indicator: between Back and Edit of a pushed page, and never in the way of a tap */}
+      {/* Offline Indicator */}
       {!isOnline && (
-        <div className="pointer-events-none fixed inset-x-0 top-2 z-50 flex justify-center">
+        <div className={indicator}>
           <Card className="bg-orange-50 border-orange-200 py-0">
             <CardContent className="flex items-center gap-2 p-3">
               <WifiOff className="h-4 w-4 text-orange-600" />
@@ -159,7 +163,7 @@ export function PWAPrompt() {
 
       {/* Online Indicator (brief) */}
       {showOnlineIndicator && (
-        <div className="pointer-events-none fixed inset-x-0 top-2 z-50 flex justify-center animate-fade-in">
+        <div className={`${indicator} animate-fade-in`}>
           <Card className="border-0 bg-card py-0 shadow-resting">
             <CardContent className="flex items-center gap-2 p-3">
               <Wifi className="h-4 w-4 text-income" />

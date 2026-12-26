@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { AxiosError, type AxiosResponse } from 'axios';
-import { MemoryRouter, Route, Routes, useLocation, useNavigate, type NavigateFunction } from 'react-router-dom';
+import { BrowserRouter, MemoryRouter, Route, Routes, useLocation, useNavigate, type NavigateFunction } from 'react-router-dom';
 import { toast } from 'sonner';
 import axios from '@/lib/axios';
 import { AppLayout, useAppShell } from '@/components/app-layout';
 import type { Transaction } from '@/components/finance/transactions-list';
-import { deletedIds } from '@/hooks/use-transactions';
+import { deletedIds, savedRows } from '@/hooks/use-transactions';
 import TransactionDetail from '@/pages/TransactionDetail';
 
 vi.mock('@/lib/axios', () => ({ default: { get: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
@@ -34,6 +34,8 @@ const transfer = (side: 'EXPENSE' | 'INCOME'): Transaction => {
 let server: Transaction | Error;
 let held: (() => void)[] | null;
 const failure = (status: number, message = 'x') => new AxiosError('failed', undefined, undefined, undefined, { status, data: { message } } as AxiosResponse);
+// The answer to a PATCH of a transaction
+const patched = (t: Transaction) => ({ data: { data: { transaction: { ...t, category: { ...t.category, type: t.type }, transfer: undefined } } } });
 const noConnection = () => new AxiosError('Network Error');
 const requests = () => vi.mocked(axios.get).mock.calls.filter(([url]) => url.startsWith('/api/transactions/')).map(([url]) => url);
 
@@ -45,19 +47,24 @@ const Probe = () => {
 const path = () => screen.getByTestId('path').textContent;
 const List = () => <p>{`list version ${useAppShell().dataVersion}`}</p>;
 
+const app = (
+  <>
+    <Probe />
+    <Routes>
+      <Route path="*" element={
+        <AppLayout
+          tabs={<><Route path="" element={<p>home</p>} /><Route path="transactions" element={<List />} /></>}
+          pushed={<Route path="transactions/:id" element={<TransactionDetail />} />}
+        />
+      } />
+    </Routes>
+  </>
+);
+const background = { pathname: '/transactions', search: '', hash: '' };
 function open(tapped?: Transaction, id = tapped?.id ?? 't1') {
-  const background = { pathname: '/transactions', search: '', hash: '' };
   return render(
     <MemoryRouter initialEntries={['/', '/transactions', { pathname: `/transactions/${id}`, state: tapped && { background, transaction: tapped } }]}>
-      <Probe />
-      <Routes>
-        <Route path="*" element={
-          <AppLayout
-            tabs={<><Route path="" element={<p>home</p>} /><Route path="transactions" element={<List />} /></>}
-            pushed={<Route path="transactions/:id" element={<TransactionDetail />} />}
-          />
-        } />
-      </Routes>
+      {app}
     </MemoryRouter>
   );
 }
@@ -72,6 +79,7 @@ const confirm = async (name = 'Delete transaction?') =>
 beforeEach(() => {
   vi.clearAllMocks();
   deletedIds.clear();
+  savedRows.clear();
   server = lunch;
   held = null;
   vi.mocked(axios.get).mockImplementation(async (url) => {
@@ -230,12 +238,181 @@ describe('transaction page', () => {
     fireEvent.click(button('Edit'));
     fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Dinner' } });
     server = { ...lunch, description: 'Dinner' };
-    vi.mocked(axios.patch).mockResolvedValue({});
+    vi.mocked(axios.patch).mockResolvedValue(patched(server));
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save changes' })); });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(heading()).toHaveTextContent('Dinner');
     expect(screen.getByText('list version 1')).toBeInTheDocument();
     expect(requests()).toHaveLength(2);
+  });
+
+  // The page after a save whose refresh is slow or fails; then an edit of something else
+  describe.each(['slow', 'failing'])('a save with a %s refresh', (refresh) => {
+    const beforeSave = () => {
+      if (refresh === 'slow') held = [];
+      else server = noConnection();
+    };
+    const save = async (name: string) => {
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name })); });
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    };
+
+    it('shows at once, and the next edit of a transaction starts from it', async () => {
+      open(lunch);
+      await settle();
+      beforeSave();
+      const changed = { ...lunch, amount: 20000, walletId: 'w3', wallet: { id: 'w3', name: 'Cash', currency: 'KRW' } };
+      vi.mocked(axios.patch).mockResolvedValue(patched(changed));
+      fireEvent.click(button('Edit'));
+      fireEvent.change(await screen.findByLabelText('Amount'), { target: { value: '20000' } });
+      await save('Save changes');
+      expect(page().getByText('-₩20,000')).toBeInTheDocument();
+      expect(detail('Wallet')).toBe('Cash');
+
+      fireEvent.click(button('Edit'));
+      fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Dinner' } });
+      await save('Save changes');
+      expect(vi.mocked(axios.patch).mock.lastCall![1]).toMatchObject({ description: 'Dinner', amount: 20000, walletId: 'w3' });
+    });
+
+    it.each(['EXPENSE', 'INCOME'] as const)('shows at once, and the next edit of a transfer from its %s side starts from it', async (side) => {
+      server = transfer(side);
+      open(server);
+      await settle();
+      beforeSave();
+      const saved = (note: string | null) => ({ data: { data: { transfer: {
+        id: 'x1', date: '2026-12-24T03:00:00.000Z', note,
+        from: { walletId: 'w1', walletName: 'Won', currency: 'KRW', amount: 200000, transactionId: 'out' },
+        to: { walletId: 'w2', walletName: 'Rupiah', currency: 'IDR', amount: 2300000, transactionId: 'in' },
+      } } } });
+      vi.mocked(axios.patch).mockResolvedValueOnce(saved(null)).mockResolvedValueOnce(saved('Rent'));
+      fireEvent.click(button('Edit'));
+      fireEvent.change(await screen.findByLabelText('Received (IDR)'), { target: { value: '2300000' } });
+      await save('Save transfer');
+      expect(heading()).toHaveTextContent(side === 'EXPENSE' ? 'Transfer to Rupiah' : 'Transfer from Won');
+      expect(page().getByText(side === 'EXPENSE' ? '-₩200,000' : /^\+Rp.2,300,000$/)).toBeInTheDocument();
+      expect(detail('From')).toBe('Won · ₩200,000');
+      expect(detail('To')).toBe('Rupiah · Rp 2,300,000');
+      expect(detail('Date')).toContain('24 Dec 2026');
+
+      fireEvent.click(button('Edit'));
+      fireEvent.change(await screen.findByLabelText(/Note/), { target: { value: 'Rent' } });
+      await waitFor(() => expect(screen.getByLabelText('Received (IDR)')).toHaveValue(2300000));
+      await save('Save transfer');
+      expect(vi.mocked(axios.patch).mock.lastCall).toEqual(['/api/transfers/x1',
+        { fromWalletId: 'w1', toWalletId: 'w2', amountSent: 200000, amountReceived: 2300000, date: '2026-12-24T03:00:00.000Z', note: 'Rent' }]);
+      expect(heading()).toHaveTextContent('Rent');
+    });
+
+    it('opened again from a list that still has the old row, it shows what was saved', async () => {
+      const { unmount } = open(lunch);
+      await settle();
+      beforeSave();
+      vi.mocked(axios.patch).mockResolvedValue(patched({ ...lunch, amount: 20000 }));
+      fireEvent.click(button('Edit'));
+      fireEvent.change(await screen.findByLabelText('Amount'), { target: { value: '20000' } });
+      await save('Save changes');
+      unmount();
+      open(lunch);
+      expect(page().getByText('-₩20,000')).toBeInTheDocument();
+      await settle();
+    });
+  });
+
+  it.each(['slow', 'failing'])('the other side of a saved transfer waits for the server when its list row is outdated (%s)', async (refresh) => {
+    savedRows.set('out', { ...transfer('EXPENSE'), amount: 200000 });
+    server = transfer('INCOME');
+    if (refresh === 'slow') held = [];
+    else server = noConnection();
+    open(transfer('INCOME'));
+    await settle();
+    expect(page().queryByRole('button', { name: 'Edit' })).toBeNull();
+    server = { ...transfer('INCOME'), amount: 2300000 };
+    held?.forEach((answer) => answer());
+    held = null;
+    act(() => { window.dispatchEvent(new Event('online')); });
+    await settle();
+    expect(page().getByText(/^\+Rp.2,300,000$/)).toBeInTheDocument();
+    expect(button('Edit')).toBeEnabled();
+  });
+
+  it('a transfer saved from one side and then from the other: only the last save counts', async () => {
+    savedRows.set('out', { ...transfer('EXPENSE'), amount: 200000 });
+    server = transfer('INCOME');
+    open(server);
+    await settle();
+    vi.mocked(axios.patch).mockResolvedValue({ data: { data: { transfer: {
+      id: 'x1', date: lunch.date, note: 'Rent',
+      from: { walletId: 'w1', walletName: 'Won', currency: 'KRW', amount: 100000, transactionId: 'out' },
+      to: { walletId: 'w2', walletName: 'Rupiah', currency: 'IDR', amount: 1150000, transactionId: 'in' },
+    } } } });
+    fireEvent.click(button('Edit'));
+    fireEvent.change(await screen.findByLabelText(/Note/), { target: { value: 'Rent' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save transfer' })); });
+    expect([...savedRows.keys()]).toEqual(['in']);
+  });
+
+  it('an answer to a request from before the save does not bring the old values back', async () => {
+    held = [];
+    open(lunch);
+    vi.mocked(axios.patch).mockResolvedValue(patched({ ...lunch, amount: 20000 }));
+    fireEvent.click(button('Edit'));
+    fireEvent.change(await screen.findByLabelText('Amount'), { target: { value: '20000' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save changes' })); });
+    await act(async () => held![0]()); // the server's answer: the old row
+    expect(screen.getByText('-₩20,000')).toBeInTheDocument();
+    expect(screen.queryByText('-₩18,500')).toBeNull();
+  });
+
+  it('of two overlapping requests the newer one counts, whatever order they are answered in', async () => {
+    held = [];
+    open(lunch);
+    act(() => { window.dispatchEvent(new Event('online')); });
+    expect(held).toHaveLength(2);
+    server = { ...lunch, description: 'Newer' };
+    await act(async () => held![1]());
+    server = { ...lunch, description: 'Older' };
+    await act(async () => held![0]());
+    expect(heading()).toHaveTextContent('Newer');
+  });
+
+  it('after a save the history entry holds the saved row, so a reload starts from it', async () => {
+    window.history.replaceState({ usr: { background, transaction: lunch }, key: 'k', idx: 3 }, '', '/transactions/t1');
+    render(<BrowserRouter>{app}</BrowserRouter>);
+    await settle();
+    const { length } = window.history;
+    // jsdom hands back the object that was pushed; a browser reads a new copy at every step
+    const copy = () => window.history.replaceState(structuredClone(window.history.state), '');
+    window.addEventListener('popstate', copy, { capture: true, once: true });
+    vi.mocked(axios.patch).mockResolvedValue(patched({ ...lunch, amount: 20000 }));
+    server = { ...lunch, amount: 20000 };
+    fireEvent.click(button('Edit'));
+    fireEvent.change(await screen.findByLabelText('Amount'), { target: { value: '20000' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save changes' })); });
+    await waitFor(() => expect(window.history.state).toMatchObject({ idx: 3, usr: { background, transaction: { id: 't1', amount: 20000 } } }));
+    expect(window.history.state.sheet).toBeUndefined();
+    expect(window.history.length).toBeLessThanOrEqual(length + 1); // the sheet's own, now ahead of us
+    expect(requests()).toHaveLength(2); // on opening and after the save
+    expect(document.documentElement.dataset.nav).toBeUndefined();
+    cleanup();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('a page opened again while its delete runs says so when the delete completes', async () => {
+    let done!: () => void;
+    vi.mocked(axios.delete).mockReturnValue(new Promise((resolve) => { done = () => resolve({}); }));
+    open(lunch);
+    await settle();
+    fireEvent.click(button('Delete transaction'));
+    await confirm();
+    act(() => raw(-1));
+    act(() => raw(1));
+    await settle();
+    expect(heading()).toHaveTextContent('Lunch');
+    await act(async () => { done(); await new Promise((r) => setTimeout(r, 50)); });
+    expect(path()).toBe('/transactions/t1');
+    expect(heading()).toHaveTextContent('This transaction no longer exists');
+    expect(page().queryByRole('button', { name: 'Edit' })).toBeNull();
   });
 
   it.each([

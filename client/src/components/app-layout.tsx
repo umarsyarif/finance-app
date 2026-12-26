@@ -62,15 +62,17 @@ export function AppLayout({ tabs, pushed }: { tabs: React.ReactNode; pushed: Rea
   // A new page starts at the top (the router keeps the previous page's scroll otherwise);
   // a #hash link is left to the page, whose own scrollIntoView runs before this effect
   useEffect(() => { if (!tabLocation?.hash) scroller.current?.scrollTo?.(0, 0); }, [tabLocation?.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Focus moves to a pushed page when it opens and returns to what had it when it closes
+  // Focus moves to a pushed page when it opens and returns to what had it when it closes, or, if that is gone
+  // (the row of a deleted transaction), to the page itself
   const pushedPage = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
+  const tabPage = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     if (pushedPath) {
       opener.current ??= document.activeElement as HTMLElement | null;
       pushedPage.current?.focus({ preventScroll: true });
     } else {
-      if (opener.current?.isConnected) opener.current.focus({ preventScroll: true });
+      if (opener.current) (opener.current.isConnected ? opener.current : tabPage.current)?.focus({ preventScroll: true });
       opener.current = null;
     }
   }, [pushedPath]);
@@ -132,7 +134,7 @@ export function AppLayout({ tabs, pushed }: { tabs: React.ReactNode; pushed: Rea
           <div inert={covered} className="flex min-h-0 flex-1 flex-col">
             <div ref={scroller} data-testid="app-scroll" className="flex flex-1 flex-col overflow-y-auto overscroll-y-contain">
               {tabLocation.pathname === '/' && <AppHeader refreshKey={dataVersion} />}
-              <main className={cn(pageWidth, tabLocation.pathname !== '/' && 'pt-6')}>
+              <main ref={tabPage} tabIndex={-1} className={cn(pageWidth, 'outline-none', tabLocation.pathname !== '/' && 'pt-6')}>
                 <Routes location={tabLocation}>{tabs}</Routes>
               </main>
             </div>

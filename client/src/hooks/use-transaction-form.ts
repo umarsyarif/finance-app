@@ -6,13 +6,14 @@ import { Transaction } from '../components/finance/transactions-list';
 import axios from '@/lib/axios';
 import { toast } from 'sonner';
 import { queuePendingChange } from './use-offline';
+import { toTransaction } from './use-transactions';
 
 type TransactionType = 'INCOME' | 'EXPENSE';
 
 interface UseTransactionFormProps {
   type?: TransactionType;
   transaction?: Transaction;
-  onSuccess?: () => void;
+  onSuccess?: (saved?: Transaction) => void; // saved: the changed transaction, after an edit
   defaultWalletId?: string;
 }
 
@@ -160,20 +161,22 @@ export function useTransactionForm({ type, transaction, onSuccess, defaultWallet
         categoryId: formData.categoryId,
       };
 
+      let saved: Transaction | undefined;
       if (!transaction && !navigator.onLine) {
         // Offline: queue the create and sync it when the connection returns
         queuePendingChange({ type: 'CREATE_TRANSACTION', payload: transactionData });
         toast.info('Saved offline. It will sync when you are back online.');
       } else if (transaction) {
         // Update existing transaction
-        await axios.patch(`/api/transactions/${transaction.id}`, transactionData);
+        const { data } = await axios.patch(`/api/transactions/${transaction.id}`, transactionData);
+        saved = toTransaction(data.data.transaction);
       } else {
         // Create new transaction
         await axios.post('/api/transactions', transactionData);
       }
 
       setSubmitSuccess(true);
-      onSuccess?.();
+      onSuccess?.(saved);
     } catch (err: any) {
       console.error('Failed to submit transaction:', err);
       setSubmitError(err.response?.data?.message || 'Failed to submit transaction');

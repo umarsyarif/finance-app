@@ -11,7 +11,7 @@ import { Bone, CardSkeleton, Loading } from '@/components/skeletons';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { PUSHED_TITLE, useAppNavigate } from '@/hooks/use-app-navigate';
 import { useTransaction } from '@/hooks/use-transaction';
-import { deletedIds } from '@/hooks/use-transactions';
+import { deletedIds, sidesOf } from '@/hooks/use-transactions';
 import { formatAmount, formatCurrency, formatDate } from '@/lib/format-utils';
 import { cn } from '@/lib/utils';
 
@@ -20,8 +20,6 @@ const messages = {
   offline: 'Connect to the internet to see this transaction',
   error: "Couldn't load this transaction",
 };
-
-const DIALOG_CLOSE = 200; // ms, the closing animation of ConfirmationModal
 
 function Detail({ label, value }: { label: string; value?: string }) {
   return (
@@ -76,19 +74,25 @@ function Details({ transaction }: { transaction: Transaction }) {
 
 export default function TransactionDetail() {
   const { id = '' } = useParams();
-  const { state } = useLocation();
-  const { back } = useAppNavigate();
+  const location = useLocation();
+  const { back, remember } = useAppNavigate();
   const { dataVersion, notifyDataChanged } = useAppShell();
-  const { transaction, status } = useTransaction(id, state?.transaction, dataVersion);
   // What the Edit sheet was opened with: a newer version that arrives meanwhile must not touch the form
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [asking, setAsking] = useState(false); // "Delete transaction?" is open
   const [deleting, setDeleting] = useState(false); // stays true once deleted: the page is on its way out
-  const onPage = useRef(true);
+  const [deleted, setDeleted] = useState(false); // and the question is off the page
+  const { transaction, status, showSaved } = useTransaction(id, location.state?.transaction, dataVersion, deleting);
+
+  // Not sooner, or a picture of the question would slide away with the page. Never runs if the user has left already.
+  useEffect(() => { if (deleted) back(); }, [deleted]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A reload or Forward must not start from the row as it was before a save. The Edit sheet's own history entry is on
+  // top at first; `location` is a new object once it has gone.
+  const unremembered = useRef(false);
   useEffect(() => {
-    onPage.current = true;
-    return () => { onPage.current = false; };
-  }, []);
+    if (unremembered.current && remember({ transaction })) unremembered.current = false;
+  }, [transaction, location]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const kind = transaction?.transferId ? 'transfer' : 'transaction';
   const edited = editing ?? transaction;
@@ -103,11 +107,9 @@ export default function TransactionDetail() {
       toast.error(message || "Couldn't delete this transaction. Try again.");
       return;
     }
-    [t, ...(t.transfer?.transactions ?? [])].forEach((row) => deletedIds.add(row.id));
+    sidesOf(t).forEach((side) => deletedIds.add(side));
     setAsking(false);
     notifyDataChanged();
-    await new Promise((resolve) => setTimeout(resolve, DIALOG_CLOSE)); // or a picture of it slides away with the page
-    if (onPage.current) back(); // the user may have gone back already
   };
 
   return (
@@ -132,6 +134,7 @@ export default function TransactionDetail() {
             isOpen={asking}
             isLoading={deleting}
             onClose={() => !deleting && setAsking(false)}
+            onClosed={() => deleting && setDeleted(true)}
             onConfirm={() => remove(transaction)}
             title={`Delete ${kind}?`}
             description={transaction.transferId ? 'Both sides will be removed and both wallet balances updated.' : `"${transactionTitle(transaction)}" will be removed and the wallet balance updated.`}
@@ -157,7 +160,11 @@ export default function TransactionDetail() {
           transaction={edited}
           isOpen={editing !== null}
           onClose={() => setEditing(null)}
-          onTransactionChange={notifyDataChanged}
+          onTransactionChange={(saved) => {
+            showSaved(saved);
+            unremembered.current = true;
+            notifyDataChanged();
+          }}
         />
       )}
     </>

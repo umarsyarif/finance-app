@@ -1,6 +1,6 @@
 import { createPath, matchPath, parsePath, useLocation, useNavigate } from 'react-router-dom';
 import { isNavigating, runPageTransition } from '@/lib/page-transition';
-import { leaveSheets } from '@/lib/sheet-history';
+import { currentSheet, leaveSheets } from '@/lib/sheet-history';
 
 // The tab page kept alive under a pushed page; travels in history state, so it survives a reload
 export type Background = { pathname: string; search: string; hash: string };
@@ -48,6 +48,14 @@ export function useAppNavigate() {
     ? stepBack
     : () => { navigate(parentOf(pathname) ?? '/', { replace: true }); }));
 
+  // Changes what this page's history entry holds, for a reload or Forward. The page stays as it is.
+  // False: not now, a sheet's entry is on top or a navigation is on its way.
+  const remember = (state: object): boolean => {
+    if (currentSheet() || isNavigating()) return false;
+    navigate(location, { replace: true, state: { ...location.state, ...state } });
+    return true;
+  };
+
   // Spread on a Link or NavLink. Modified clicks (new tab, ...) are left to the browser.
   const linkTo = (to: string) => ({
     to,
@@ -58,5 +66,5 @@ export function useAppNavigate() {
     },
   });
 
-  return { go, back, linkTo };
+  return { go, back, linkTo, remember };
 }

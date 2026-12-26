@@ -8,7 +8,7 @@ interface EditTransactionSheetProps {
   transaction: Transaction;
   isOpen: boolean;
   onClose: () => void;
-  onTransactionChange: () => void;
+  onTransactionChange: (saved: Transaction) => void;
 }
 
 export function EditTransactionSheet({ 
@@ -22,8 +22,8 @@ export function EditTransactionSheet({
   useEffect(() => { setDirty(false); setSaving(false); }, [isOpen]);
   const onDirty = () => setDirty(true);
 
-  const handleSuccess = () => {
-    onTransactionChange();
+  const handleSuccess = (saved?: Transaction) => {
+    onTransactionChange(saved!); // an edit always returns it
     onClose();
   };
 

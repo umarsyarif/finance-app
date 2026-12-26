@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import axios from '@/lib/axios';
-import { deletedIds, useTransactions } from '@/hooks/use-transactions';
+import { deletedIds, savedRows, toTransaction, useTransactions, type ApiTransaction } from '@/hooks/use-transactions';
 
 vi.mock('@/lib/axios', () => ({
   default: { get: vi.fn() },
@@ -66,6 +66,7 @@ describe('useTransactions', () => {
       id, walletId: 'w1', categoryId: 'c1', amount: 1, description: id, date: '2026-10-01T03:00:00.000Z', createdAt: '',
       wallet: { id: 'w1', userId: 'u1', name: 'Main', currency: 'KRW', balance: 0, createdAt: '' },
       category: { id: 'c1', userId: 'u1', name: 'Food', type: 'EXPENSE', createdAt: '' },
+      ...(id === 't3' && { transferId: 'x3', transfer: { id: 'x3', note: null, transactions: [id, 't3-other'].map((side) => ({ id: side, amount: 1, wallet: { id: 'w1', name: 'Main', currency: 'KRW' } })) } }),
     });
     // What the server holds; a request answers with the page it asked for
     let server: string[];
@@ -119,6 +120,18 @@ describe('useTransactions', () => {
       const other = render(); // reads what was cached before the delete
       await waitFor(() => expect(other.result.current.transactions).toHaveLength(9));
       expect(ids(other.result)).not.toContain('t5');
+    });
+    it('a saved version stops counting once a list has loaded the row again, or the transfer it belongs to, not when that fails', async () => {
+      const saved = toTransaction(row('t3') as unknown as ApiTransaction);
+      savedRows.set('t3', saved);
+      savedRows.set('t3-other', { ...saved, id: 't3-other' });
+      failNext();
+      const { result, rerender } = render();
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      expect([...savedRows.keys()]).toEqual(['t3', 't3-other']);
+      rerender({ k: 1, month: 10 });
+      await waitFor(() => expect(result.current.transactions).toHaveLength(10));
+      expect(savedRows.size).toBe(0);
     });
     // The hook logs a failed fetch
     const failNext = () => {

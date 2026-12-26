@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Label } from '../ui/label';
 import { useWallets } from '@/hooks/use-wallets';
 import { counterpart, type Transaction } from './transactions-list';
+import { savedTransferRow } from '@/hooks/use-transactions';
 import axios from '@/lib/axios';
 import { FormSkeleton, Loading } from '@/components/skeletons';
 
@@ -14,7 +15,7 @@ const CURRENCY_SYMBOL: Record<string, string> = { KRW: '₩', IDR: 'Rp' };
 interface TransferFormProps {
   transaction?: Transaction; // a transfer row: edit that transfer
   defaultWalletId?: string;
-  onSuccess?: () => void;
+  onSuccess?: (saved?: Transaction) => void; // saved: the row as it is now, after an edit
   onDirty?: () => void; // the user changed something
   onSaving?: (saving: boolean) => void;
 }
@@ -88,9 +89,12 @@ export function TransferForm({ transaction, defaultWalletId, onSuccess, onDirty,
     setSaving(true);
     onSaving?.(true);
     try {
-      if (transaction?.transferId) await axios.patch(`/api/transfers/${transaction.transferId}`, body);
-      else await axios.post('/api/transfers', body);
-      onSuccess?.();
+      let saved: Transaction | undefined;
+      if (transaction?.transferId) {
+        const { data } = await axios.patch(`/api/transfers/${transaction.transferId}`, body);
+        saved = savedTransferRow(transaction, data.data.transfer);
+      } else await axios.post('/api/transfers', body);
+      onSuccess?.(saved);
     } catch (err) {
       setSubmitError((isAxiosError(err) && err.response?.data?.message) || "Couldn't save the transfer. Try again.");
     } finally {

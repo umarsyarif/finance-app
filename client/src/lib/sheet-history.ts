@@ -17,7 +17,7 @@ let stepping: number | undefined; // timer; set while a step of ours is on its w
 let returning: Entry | undefined; // the sheet that stays open after Back, while we step forward to its entry
 let count = 0;
 
-const currentSheet = (): string | undefined => window.history.state?.sheet;
+export const currentSheet = (): string | undefined => window.history.state?.sheet;
 
 function step(entries: number) {
   clearTimeout(stepping);

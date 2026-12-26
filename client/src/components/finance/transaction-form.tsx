@@ -21,7 +21,7 @@ type TransactionType = 'INCOME' | 'EXPENSE';
 interface TransactionFormProps {
   type?: TransactionType;
   transaction?: Transaction;
-  onSuccess?: () => void;
+  onSuccess?: (saved?: Transaction) => void; // saved: the changed transaction, after an edit
   submitButtonText?: string;
   defaultWalletId?: string;
   initialDraft?: TransactionDraft;
