@@ -135,7 +135,10 @@ export async function extractTransaction(input: AiInput, ctx: AiContext): Promis
   const routerUrl = config.get<string>('aiRouterUrl');
   if (routerUrl) {
     try {
-      return await askRouter(routerUrl, input, ctx);
+      const answer = await askRouter(routerUrl, input, ctx);
+      // A model that cannot read images says "found nothing" instead of failing, so ask Gemini too
+      if (answer.found || 'text' in input || !config.get<string>('geminiApiKey')) return answer;
+      throw new Error('found nothing in the photo');
     } catch (err) {
       const e = err as { name?: string; message?: string };
       console.error(`AI router failed: ${e?.name ?? 'Error'}: ${String(e?.message ?? '').slice(0, 300)}`);

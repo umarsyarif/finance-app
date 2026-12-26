@@ -214,6 +214,25 @@ describe('extractTransaction through the AI router', () => {
     expect(errSpy.mock.calls[0][0]).not.toContain('router-key');
   });
 
+  const nothing = { ...reply, found: false, amount: null, currency: null, description: '' };
+
+  it('asks Gemini about a photo in which the router found nothing: a model that cannot read images says that too', async () => {
+    configure({ ...router, geminiApiKey: 'k', geminiModel: 'm1' });
+    fetchSpy.mockResolvedValue(answer(JSON.stringify(nothing)));
+    mockGenerate.mockResolvedValue({ text: JSON.stringify(reply) });
+    await expect(extractTransaction({ image: 'QUJD', mimeType: 'image/png' }, ctx)).resolves.toEqual(reply);
+    expect(errSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes "nothing found" from the router for a text, and for a photo when there is no Gemini key', async () => {
+    fetchSpy.mockImplementation(async () => answer(JSON.stringify(nothing)));
+    configure({ ...router, geminiApiKey: 'k', geminiModel: 'm1' });
+    await expect(extractTransaction({ text: 'x' }, ctx)).resolves.toEqual(nothing);
+    configure(router);
+    await expect(extractTransaction({ image: 'QUJD', mimeType: 'image/png' }, ctx)).resolves.toEqual(nothing);
+    expect(mockGenerate).not.toHaveBeenCalled();
+  });
+
   it('is unavailable, not unconfigured, when the router fails and there is no Gemini key', async () => {
     configure(router);
     fetchSpy.mockRejectedValue(new TypeError('fetch failed'));
