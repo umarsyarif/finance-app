@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { toast } from 'sonner';
 import axios from '@/lib/axios';
@@ -8,13 +8,13 @@ import { WalletCards } from '@/components/finance/wallet-cards';
 vi.mock('@/lib/axios', () => ({ default: { get: vi.fn() } }));
 const setMainWallet = vi.fn();
 // The same array on every render, as from the hook: a new one makes the cards load again
-const { wallets } = vi.hoisted(() => ({
-  wallets: [
+const { list } = vi.hoisted(() => ({
+  list: { current: [
     { id: 'k1', name: 'Won', currency: 'KRW', isMain: true, balance: 1000, color: '#000', _count: { transactions: 0 } },
     { id: 'i1', name: 'Rupiah', currency: 'IDR', isMain: false, balance: 5, color: '#000', _count: { transactions: 0 } },
-  ],
+  ] },
 }));
-vi.mock('@/hooks/use-wallets', () => ({ useWallets: () => ({ wallets, loading: false, error: null, refetch: vi.fn(), setMainWallet }) }));
+vi.mock('@/hooks/use-wallets', () => ({ useWallets: () => ({ wallets: list.current, loading: false, error: null, refetch: vi.fn(), setMainWallet }) }));
 const notifyDataChanged = vi.fn();
 vi.mock('@/components/app-layout', () => ({ useAppShell: () => ({ notifyDataChanged }) }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
@@ -97,5 +97,91 @@ describe('WalletCards', () => {
     renderCards({ month: new Date(2026, 8, 15) });
     const params = (axios.get as any).mock.calls[0][1].params;
     expect(new Date(params.startDate).getMonth()).toBe(8);
+  });
+
+  describe('the numbers of the month', () => {
+    const now = new Date();
+    const other = new Date(now.getFullYear(), now.getMonth() - 1, 15);
+    const otherName = other.toLocaleDateString('en-US', { month: 'long' });
+    const spent = (amount: number) => ({ data: { data: { transactions: [{ amount: 1000, category: { type: 'INCOME' } }, { amount, category: { type: 'EXPENSE' } }] } } });
+    const card = (name: string) => within(screen.getByLabelText(name, { selector: 'article' }));
+    const bar = (name: string) => card(name).getByRole('progressbar');
+    // Each request waits until the test answers it
+    type Ask = { walletId: string; month: number; resolve: (v: unknown) => void; reject: (e: Error) => void };
+    let asks: Ask[];
+    const hold = () => {
+      asks = [];
+      vi.mocked(axios.get).mockImplementation((_, config) => new Promise((resolve, reject) => {
+        asks.push({ walletId: config!.params.walletId, month: new Date(config!.params.startDate).getMonth(), resolve, reject });
+      }));
+    };
+    const cards = (props: Parameters<typeof WalletCards>[0]) => <MemoryRouter><WalletCards {...props} /></MemoryRouter>;
+
+    it('before the answer: no caption and no amounts, never "No activity"', async () => {
+      hold();
+      renderCards({});
+      await act(async () => {});
+      expect(screen.queryByText(/No activity/)).toBeNull();
+      expect(card('Won').queryByText('₩0', { exact: false })).toBeNull();
+      expect(bar('Won')).not.toHaveAttribute('aria-valuenow');
+    });
+
+    it('a failed request says so without amounts; the other wallet shows its own numbers', async () => {
+      hold();
+      renderCards({});
+      await act(async () => asks.forEach((a) => (a.walletId === 'k1' ? a.reject(new Error('x')) : a.resolve(spent(250)))));
+      expect(card('Won').getByText("Couldn't load this month")).toBeInTheDocument();
+      expect(card('Won').queryByText('₩0', { exact: false })).toBeNull();
+      expect(bar('Won')).not.toHaveAttribute('aria-valuenow');
+      expect(card('Rupiah').getByText('25% of income spent')).toBeInTheDocument();
+      expect(bar('Rupiah')).toHaveAttribute('aria-valuenow', '25');
+    });
+
+    it('for another month the failure names it', async () => {
+      vi.mocked(axios.get).mockRejectedValue(new Error('x'));
+      renderCards({ month: other });
+      expect(await screen.findAllByText(`Couldn't load ${otherName}`)).toHaveLength(2);
+    });
+
+    it('a failed refresh of the same month keeps the numbers', async () => {
+      vi.mocked(axios.get).mockResolvedValue(spent(250));
+      const { rerender } = render(cards({}));
+      expect(await screen.findAllByText('25% of income spent')).toHaveLength(2);
+      const before = list.current;
+      list.current = [...before]; // what a refresh of the wallets gives
+      vi.mocked(axios.get).mockRejectedValue(new Error('x'));
+      rerender(cards({}));
+      await act(async () => {});
+      expect(vi.mocked(axios.get)).toHaveBeenCalledTimes(4);
+      expect(screen.getAllByText('25% of income spent')).toHaveLength(2);
+      list.current = before;
+    });
+
+    it("another month does not show the previous month's numbers while it loads", async () => {
+      vi.mocked(axios.get).mockResolvedValue(spent(250));
+      const { rerender } = render(cards({}));
+      expect(await screen.findAllByText('25% of income spent')).toHaveLength(2);
+      hold();
+      rerender(cards({ month: other }));
+      expect(screen.queryByText('25% of income spent')).toBeNull();
+      await act(async () => asks.forEach((a) => a.resolve(spent(500))));
+      expect(screen.getAllByText('50% of income spent')).toHaveLength(2);
+    });
+
+    it('a slow answer for a month that was left does not replace the shown one', async () => {
+      hold();
+      const { rerender } = render(cards({}));
+      rerender(cards({ month: other }));
+      const [left, shown] = [asks.filter((a) => a.month === now.getMonth()), asks.filter((a) => a.month === other.getMonth())];
+      await act(async () => shown.forEach((a) => a.resolve(spent(500))));
+      await act(async () => left.forEach((a) => a.resolve(spent(250))));
+      expect(screen.getAllByText('50% of income spent')).toHaveLength(2);
+    });
+
+    it('loaded and empty: "No activity this month"', async () => {
+      renderCards({});
+      expect(await screen.findAllByText('No activity this month')).toHaveLength(2);
+      expect(bar('Won')).toHaveAttribute('aria-valuenow', '0');
+    });
   });
 });

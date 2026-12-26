@@ -105,6 +105,7 @@ regression suite `app.e2e.ts`.
 | H15 | Home, previous month, while its numbers take long | A placeholder at once, never the numbers of the month before; then the chosen month's |
 | H16 | Latest fails to load; "Try again" | The message instead of "No transactions yet"; then the rows |
 | H17 | Twelve-digit amounts on a 320px wide phone | Income, Expense and Net are complete, each on one line inside the card |
+| H18 | A wallet card's month request fails, then works on a pull to refresh | "Couldn't load this month" without amounts, never "No activity"; then the numbers |
 
 ## Profile (`profile.e2e.ts`)
 | ID | Scenario | Expected |

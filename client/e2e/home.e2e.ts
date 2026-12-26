@@ -1,4 +1,4 @@
-// Scenarios H1–H17 (see SCENARIOS.md)
+// Scenarios H1–H18 (see SCENARIOS.md)
 import { type Page } from '@playwright/test';
 import { test, expect, api, signUp, seedWallet, seedCategory, seedTx, thisMonth, prevMonth, card, row, openAddSheet, fillTransaction, saveButton, pullDown } from './helpers';
 
@@ -275,4 +275,17 @@ test('H17 twelve-digit amounts are complete on a small phone', async ({ page }) 
     expect(inner.x).toBeGreaterThan(outer.x + 20);
     expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width - 19);
   }
+});
+
+test('H18 a wallet card whose numbers could not be loaded says so, and shows them after a refresh', async ({ page }) => {
+  const { wallet } = await setup(page, 'h18');
+  // Only the card's own request: Latest asks for several wallets
+  const cardRequest = (url: URL) => url.pathname === '/api/transactions' && url.searchParams.get('limit') === '1000' && url.searchParams.get('walletId') === wallet;
+  await page.route(cardRequest, (route) => route.fulfill({ status: 500, json: { status: 'error', message: 'x' } }));
+  await page.reload();
+  await expect(card(page, 'Main KRW')).toContainText("Couldn't load this month");
+  await expect(card(page, 'Main KRW')).not.toContainText('₩0');
+  await page.unrouteAll();
+  await pullDown(page);
+  await expect(card(page, 'Main KRW')).toContainText('2% of income spent');
 });

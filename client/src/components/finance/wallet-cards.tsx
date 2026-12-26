@@ -1,19 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAppNavigate } from '@/hooks/use-app-navigate';
 import { useWallets } from '@/hooks/use-wallets';
-import axios from '@/lib/axios';
+import { useWalletMonth } from '@/hooks/use-wallet-month';
 import { useAppShell } from '@/components/app-layout';
-import { getStartOfMonth, getEndOfMonth } from '@/lib/date-utils';
 import { formatAmount, walletCaption } from '@/lib/format-utils';
 import { cn } from '@/lib/utils';
 import { PillButton } from '@/components/page-header';
 import { WalletTile } from '@/components/finance/wallet-icon';
 import { Loading, WalletCardSkeleton } from '@/components/skeletons';
-
-type MonthStats = { income: number; expense: number };
 
 interface WalletCardsProps {
   selectedWalletId?: string;
@@ -40,8 +37,9 @@ export function WalletCards({ selectedWalletId, onSelect, onOpen, walletIds, mon
   const periodKey = `${period.getFullYear()}-${period.getMonth()}`;
   const today = new Date();
   const isThisMonth = periodKey === `${today.getFullYear()}-${today.getMonth()}`;
-  const periodText = isThisMonth ? 'this month' : `in ${period.toLocaleDateString('en-US', { month: 'long' })}`;
-  const [stats, setStats] = useState<Record<string, MonthStats>>({});
+  const monthName = isThisMonth ? 'this month' : period.toLocaleDateString('en-US', { month: 'long' });
+  const periodText = isThisMonth ? monthName : `in ${monthName}`;
+  const stats = useWalletMonth(wallets, period);
   const scroller = useRef<HTMLDivElement>(null);
   const pressTimer = useRef<number>(undefined);
 
@@ -64,34 +62,6 @@ export function WalletCards({ selectedWalletId, onSelect, onOpen, walletIds, mon
     if (el && scroller.current) scroller.current.scrollLeft = el.offsetLeft - scroller.current.offsetLeft - 24;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wallets, selectedWalletId]);
-
-  // This month's income and expense per wallet
-  useEffect(() => {
-    let ignore = false;
-    const params = {
-      startDate: getStartOfMonth(period.getFullYear(), period.getMonth() + 1).toISOString(),
-      endDate: getEndOfMonth(period.getFullYear(), period.getMonth() + 1).toISOString(),
-      limit: 1000,
-    };
-    Promise.all(
-      wallets.map(async (wallet) => {
-        try {
-          const { data } = await axios.get('/api/transactions', { params: { ...params, walletId: wallet.id } });
-          const totals: MonthStats = { income: 0, expense: 0 };
-          for (const t of data.data.transactions) {
-            if (t.transferId) continue; // transfers are neither income nor expense
-            if (t.category.type === 'INCOME') totals.income += t.amount;
-            else totals.expense += t.amount;
-          }
-          return [wallet.id, totals] as const;
-        } catch {
-          return [wallet.id, { income: 0, expense: 0 }] as const;
-        }
-      })
-    ).then((entries) => { if (!ignore) setStats(Object.fromEntries(entries)); });
-    return () => { ignore = true; };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wallets, periodKey]);
 
   const onScroll = () => {
     const el = scroller.current;
@@ -150,11 +120,14 @@ export function WalletCards({ selectedWalletId, onSelect, onOpen, walletIds, mon
       className="-mx-6 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-6 px-6 pb-2 [scrollbar-width:none]"
     >
       {wallets.map((wallet) => {
-        const s = stats[wallet.id] ?? { income: 0, expense: 0 };
-        const pct = s.income > 0 ? Math.round((s.expense / s.income) * 100) : null;
-        const over = pct !== null ? pct > 100 : s.expense > 0;
+        const known = stats[wallet.id];
+        const s = known === 'failed' ? undefined : known;
+        const pct = s && s.income > 0 ? Math.round((s.expense / s.income) * 100) : null;
+        const over = pct !== null ? pct > 100 : !!s && s.expense > 0;
         const caption =
-          pct !== null ? (over ? 'Spent more than earned' : `${pct}% of income spent`)
+          known === 'failed' ? `Couldn't load ${monthName}`
+          : !s ? '\u00a0' // keeps the line's height, so nothing jumps
+          : pct !== null ? (over ? 'Spent more than earned' : `${pct}% of income spent`)
           : s.expense > 0 ? 'No income ' + periodText : 'No activity ' + periodText;
         return (
           <article
@@ -205,7 +178,7 @@ export function WalletCards({ selectedWalletId, onSelect, onOpen, walletIds, mon
               <div
                 role="progressbar"
                 aria-label={`Share of income spent ${periodText}`}
-                aria-valuenow={pct ?? 0}
+                aria-valuenow={s && (pct ?? 0)}
                 aria-valuemin={0}
                 aria-valuemax={100}
                 className="h-2 overflow-hidden rounded-full bg-muted"
@@ -217,11 +190,13 @@ export function WalletCards({ selectedWalletId, onSelect, onOpen, walletIds, mon
               </div>
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs">
                 <span className="text-muted-foreground">{caption}</span>
-                <span className="tabular-nums">
-                  <span className="text-income">{formatAmount(s.income, 'INCOME', wallet.currency)}</span>
-                  <span className="text-muted-foreground"> / </span>
-                  <span className="text-expense">{formatAmount(s.expense, 'EXPENSE', wallet.currency)}</span>
-                </span>
+                {s && (
+                  <span className="tabular-nums">
+                    <span className="text-income">{formatAmount(s.income, 'INCOME', wallet.currency)}</span>
+                    <span className="text-muted-foreground"> / </span>
+                    <span className="text-expense">{formatAmount(s.expense, 'EXPENSE', wallet.currency)}</span>
+                  </span>
+                )}
               </div>
             </div>
           </article>
