@@ -6,17 +6,19 @@ const redisClient = createClient({
   url: redisUrl,
 });
 
-const connectRedis = async () => {
-  try {
-    await redisClient.connect();
-    console.log('Redis client connect successfully');
-    redisClient.set('try', 'Hello Welcome to Express with TypeORM');
-  } catch (error) {
-    console.log(error);
-    setTimeout(connectRedis, 5000);
-  }
-};
+// The client reconnects by itself, but only while it has an 'error' listener: without one the
+// first failure ends its retries for good, or crashes the server if Redis drops while running.
+let down = false;
+redisClient.on('error', (error) => {
+  // It retries twice a second: log each outage once
+  if (!down) console.error('Redis unavailable, retrying:', error);
+  down = true;
+});
+redisClient.on('ready', () => {
+  down = false;
+  console.log('Redis client connect successfully');
+});
 
-connectRedis();
+redisClient.connect();
 
 export default redisClient;
