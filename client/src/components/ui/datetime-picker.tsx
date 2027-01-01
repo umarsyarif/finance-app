@@ -100,6 +100,7 @@ export function DateTimePicker({
           <Calendar
             mode="single"
             required // or a tap on the chosen day would clear the date
+            defaultMonth={selectedDate}
             selected={selectedDate}
             onSelect={handleDateSelect}
             initialFocus
